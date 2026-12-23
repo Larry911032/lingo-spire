@@ -328,7 +328,7 @@ function bindRelics(root) {
 }
 function topBar(extra = "") {
   const r = run();
-  return `<div class="top"><span class="pill">${ICONS.heart}${r.hp}/${r.max}</span><span class="pill">${ICONS.coin}${r.coins}</span><span class="pill">${floorTxt(r)}</span>
+  return `<div class="top"><span class="pill">${ICONS.heart}${r.hp}/${r.max}</span><span class="pill">${ICONS.coin}${r.coins}</span><span class="pill fl"><span class="lg">${floorTxt(r)}</span><span class="sm">${r.floor ? `${r.act || 1}-${r.floor}F` : "大廳"}</span></span>
   ${r.tut ? `<span class="pill" style="color:var(--gold)">練習戰</span>` : ""}<span class="relics">${r.relics.map(relicHTML).join("")}</span><span class="pots">${[0, 1].map(i => potHTML(r.pots[i], i)).join("")}</span><span class="sp"></span>${extra}
   <button class="icb" data-help aria-label="怎麼玩" style="font:700 20px var(--num)">?</button><button class="icb" data-deck aria-label="查看牌組">${ICONS.deck}</button><button class="icb" data-set aria-label="設定">${ICONS.gear}</button></div>`;
 }
@@ -980,7 +980,7 @@ function updB() {
   $("hint").textContent = hint;
   $("hand").innerHTML = B.hand.map((c, i) => cardHTML(c, i, `${canPlay(c) ? "" : "no"} ${c.fresh ? "draw" : ""} ${sug && canPlay(c) && sug(c) ? "sug" : ""}`)).join("");
   const hw = $("hand").clientWidth, cw = ($("hand").querySelector(".card") || {}).offsetWidth || 110;
-  const mg = n ? Math.min(-6, Math.max(-cw * .44, (hw - 10 - n * cw) / (2 * n) - 1)) : 0;
+  const mg = n ? Math.min(-6, Math.max(-cw * .46, (Math.min(hw, innerWidth - 24) - 26 - n * cw) / (2 * n) - 1)) : 0;
   $("hand").querySelectorAll(".card").forEach((el, i) => {
     const off = i - (n - 1) / 2; el.style.transform = `rotate(${off * 3.5}deg) translateY(${Math.abs(off) * 4}px)`; el.style.zIndex = i + 1; if (hw) el.style.margin = `0 ${mg}px`;
     if (B.hand[i].fresh) el.style.animationDelay = (i * .06) + "s";
