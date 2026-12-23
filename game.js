@@ -199,6 +199,17 @@ const ICONS = {
   coin:`<svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="10" fill="#c59a52"/><circle cx="12" cy="12" r="10" fill="none" stroke="#f0d590" stroke-width="1.5"/><path d="M12 7 V17 M9 9.5 H14 Q15.5 9.5 15.5 11 Q15.5 12.5 14 12.5 H10 Q8.5 12.5 8.5 14 Q8.5 15.5 10 15.5 H15" stroke="#3a2a17" stroke-width="1.5" fill="none"/></svg>`,
   heart:`<svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 21 C5 15 2 12 2 8 A5 5 0 0 1 12 6 A5 5 0 0 1 22 8 C22 12 19 15 12 21 Z" fill="#b3262f" stroke="#f3b3b3" stroke-width="1"/></svg>`
 };
+const BI = (() => {
+  const w = p => `<span class="bi" aria-hidden="true"><svg viewBox="0 0 24 24">${p}</svg></span>`;
+  return {
+    sword: w(`<path d="M5 19 L16.5 6.5 L20 4 L17.5 7.5 L6.5 20 Z" fill="#f3e2b8"/><path d="M4 16 L8 20 M3 21 L5 19" stroke="#e0bb6c" stroke-width="2" stroke-linecap="round"/>`),
+    redo: w(`<path d="M18 9 A7 7 0 1 0 19 14" fill="none" stroke="#f3e2b8" stroke-width="2.2" stroke-linecap="round"/><path d="M19 4 V9.5 H13.5" fill="none" stroke="#e0bb6c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`),
+    book: w(`<path d="M4 5 Q8 3.5 12 6 Q16 3.5 20 5 V19 Q16 17.5 12 20 Q8 17.5 4 19 Z" fill="none" stroke="#f3e2b8" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6 V20" stroke="#e0bb6c" stroke-width="1.6"/>`),
+    flag: w(`<path d="M6 21 V3" stroke="#e0bb6c" stroke-width="2" stroke-linecap="round"/><path d="M7 4 H18 L15.5 8 L18 12 H7 Z" fill="#f3e2b8"/>`),
+    q: w(`<text x="12" y="17.5" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="17" fill="#f3e2b8">?</text>`),
+    end: w(`<path d="M7 5 L18 12 L7 19 Z" fill="#f3e2b8"/>`)
+  };
+})();
 const relicHTML = k => `<button class="relic" data-relic="${k}" aria-label="${esc(D.RELICS[k].n)}">${ART.relicIcon(k)}</button>`;
 const potHTML = (k, i) => k ? `<button class="pot" data-pot="${i}" aria-label="${esc(D.POTIONS[k].n)}">${ART.potionIcon(D.POTIONS[k].c)}</button>` : `<span class="pot empty" aria-hidden="true">${ART.potionIcon("#3a3236")}</span>`;
 function bindRelics(root) {
@@ -419,16 +430,16 @@ function showTitle() {
   const s = screen("title", `<div class="art"><img src="img/title-clocktower.jpg" alt="" decoding="async"></div>${motes(22)}
    <div class="menu"><span class="en">LINGO SPIRE</span><h1 class="h1">語擊高塔</h1><div class="rule"></div>
    <p style="margin:0 0 8px;max-width:380px;color:#d9ccb2">一座被截止日詛咒的辦公高塔。每一張卡都是一道多益題，答對效果全開，答錯效果打折。從 1F 爬到 13F，打倒截止日君王。</p>
-   ${S.run ? `<button class="btn pri" data-cont>繼續冒險（${S.run.floor ? S.run.floor + "F" : "大廳"}）</button>` : ""}
-   <button class="btn ${S.run ? "" : "pri"}" data-new>${S.run ? "重新開始" : "開始冒險"}</button>
-   <button class="btn" data-rec>學習紀錄與錯題本${dueIds().length ? `（${dueIds().length} 題該複習）` : nm ? `（${nm}）` : ""}</button>
-   <button class="btn ghost" data-tut>新手教學（練習戰）</button>
-   <button class="btn ghost" data-help>怎麼玩</button>
+   ${S.run ? `<button class="btn pri" data-cont>${BI.sword}繼續冒險（${S.run.floor ? S.run.floor + "F" : "大廳"}）</button>` : ""}
+   <button class="btn ${S.run ? "" : "pri"}" data-new>${S.run ? BI.redo + "重新開始" : BI.sword + "開始冒險"}</button>
+   <button class="btn" data-rec>${BI.book}學習紀錄與錯題本${dueIds().length ? `（${dueIds().length} 題該複習）` : nm ? `（${nm}）` : ""}</button>
+   <button class="btn ghost" data-tut>${BI.flag}新手教學（練習戰）</button>
+   <button class="btn ghost" data-help>${BI.q}怎麼玩</button>
    <p class="stat-line">${st.ans ? `連續練習 ${streak()} 天・累計答題 ${st.ans} 題・答對率 ${acc}%・已練熟 ${S.learned} 題錯題・最高 ${st.best || 0}F` : "第一次玩？按「開始冒險」會先帶你打一場練習戰，大約 3 分鐘。"}</p></div>`);
   s.querySelector("[data-tut]").onclick = () => { AU.play("click"); startTutorial(showTitle); };
   s.querySelector("[data-new]").onclick = () => {
     AU.play("click");
-    if (S.run) { if (!s.dataset.sure) { s.dataset.sure = 1; s.querySelector("[data-new]").textContent = "確定放棄目前進度？再按一次"; return; } S.stats.runs++; }
+    if (S.run) { if (!s.dataset.sure) { s.dataset.sure = 1; s.querySelector("[data-new]").innerHTML = BI.redo + "確定放棄目前進度？再按一次"; return; } S.stats.runs++; }
     newRun();
   };
   const c = s.querySelector("[data-cont]"); if (c) c.onclick = () => { AU.play("click"); resume(); };
@@ -650,7 +661,7 @@ function startBattle(kind) {
    </div>
    <div class="me"><span class="ava"><img src="img/foe-hero.webp" alt="你"></span><div class="bar" id="pbar"><b style="background:#ff6b8a"></b><span></span></div><span class="st" id="pst"></span><span class="combo" id="combo"></span></div>
    <div class="hintline" id="hint"></div>
-   <div class="handrow"><div class="energy" id="en" aria-label="能量" data-tip="能量"></div><div class="piles"><button id="pdraw">牌庫 0</button><button id="pdisc">棄牌 0</button></div><span class="sp"></span><button class="btn pri" id="endt">結束回合</button></div>
+   <div class="handrow"><div class="energy" id="en" aria-label="能量" data-tip="能量"></div><div class="piles"><button id="pdraw">牌庫 0</button><button id="pdisc">棄牌 0</button></div><span class="sp"></span><button class="btn pri" id="endt">${BI.end}結束回合</button></div>
    <div class="hand" id="hand"></div>`);
   bindTop(s);
   s.querySelector("#endt").onclick = () => { if (!B.busy) { AU.play("click"); enemyTurn(); } };
