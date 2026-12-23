@@ -17,10 +17,10 @@ const LVBAND = {1:"約 300–400 分", 2:"約 450–550 分", 3:"約 600–650 �
 const tIdx = () => { const r = S.run; const t = r && r.target != null ? r.target : S.set.target; return Math.max(0, Math.min(TARGETS.length - 1, t == null ? 1 : t)); };
 const TG = () => TARGETS[tIdx()];
 /* 三章高塔：每章 FL 層（最後一層是頭目） */
-const FL = 10, ACTN = 3;
+const ACTN = 3, FLN = () => S.run && S.run.short ? 6 : 10;
 const actOf = () => (S.run && S.run.act) || 1;
-const gFloor = () => { const r = S.run; return r ? (actOf() - 1) * FL + (r.floor || 0) : 0; };
-const sFloor = () => 1 + Math.max(0, gFloor() - 1) * 12 / (ACTN * FL - 1);
+const gFloor = () => { const r = S.run; return r ? (actOf() - 1) * FLN() + (r.floor || 0) : 0; };
+const sFloor = () => 1 + Math.max(0, gFloor() - 1) * 12 / (ACTN * 10 - 1);
 const floorTxt = r => r && r.floor ? `第${["一", "二", "三"][(r.act || 1) - 1]}章 ${r.floor}F` : "大廳";
 /* 挑戰等級：通關後解鎖，效果會累加 */
 const ASC = ["", "菁英敵人生命 +15%", "一般敵人傷害 +10%", "頭目生命 +15%", "休息室回復變少", "起始金幣變少、沒有起始藥劑"];
@@ -455,7 +455,7 @@ function buildQ(q) {
       return {html:`<p class="note">聽題目，選出最適合的回應。題目不會顯示文字，可以重播。</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), lines:[{text:q.s, role:ro, gap:700, acc:ca[ro]}], optAcc:ca.N, expl:q.e, tr:`題目（${TTS.accName(ca[ro])}口音）：${q.s}`, hideQ:q.s};
     }
     case "p1":
-      return {optAcc:TTS.cast(["N"]).N, html:`<div class="scene"><span class="ph">${ICONS.photo}</span><div><b>照片內容</b><div>${esc(q.scene)}</div></div></div><p class="note">四個選項都只用聽的，選出最符合照片的描述。</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), lines:[], expl:q.e};
+      return {optAcc:TTS.cast(["N"]).N, html:`${window.LS_SCENE && LS_SCENE(q.id) ? `<figure class="photo">${LS_SCENE(q.id)}<figcaption>${esc(q.scene)}</figcaption></figure>` : `<div class="scene"><span class="ph">${ICONS.photo}</span><div><b>照片內容</b><div>${esc(q.scene)}</div></div></div>`}<p class="note">四個選項都只用聽的，選出最符合照片的描述。</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), lines:[], expl:q.e};
     case "p3": {
       const ca = TTS.cast([...new Set(q.d.map(x => x[0]))]);
       return {html:`<p class="note">聽完${q.d.length > 1 ? "對話" : "這段話"}後回答：</p><p class="qtext">${esc(q.q)}</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), lines:q.d.map(x => ({text:x[1], role:x[0], gap:450, acc:ca[x[0]]})), expl:q.e, tr:q.d.map(x => `${role(x[0])}（${TTS.accName(ca[x[0]])}口音）：${x[1]}`).join("\n")};
@@ -569,9 +569,10 @@ function showTitle() {
   const s = screen("title", `<div class="art"><img src="img/title-clocktower.jpg" alt="" decoding="async"></div>${motes(22)}
    <div class="menu"><span class="en">LINGO SPIRE</span><h1 class="h1">語擊高塔</h1><div class="rule"></div>
    <p style="margin:0 0 8px;max-width:380px;color:#d9ccb2">一座被截止日詛咒的辦公高塔。每一張卡都是一道多益題，答對效果全開，答錯效果打折。爬過三章、每章十層，打倒最頂樓的截止日君王。</p>
-   ${S.run ? `<button class="btn pri" data-cont>${BI.sword}${S.run.daily ? "繼續每日挑戰" : "繼續冒險"}（${floorTxt(S.run)}）</button>` : ""}
+   ${S.run ? `<button class="btn pri" data-cont>${BI.sword}${S.run.daily ? "繼續每日挑戰" : S.run.short ? "繼續快速一局" : "繼續冒險"}（${floorTxt(S.run)}）</button>` : ""}
    <button class="btn ${S.run ? "" : "pri"}" data-new>${S.run ? BI.redo + "重新開始" : BI.sword + "開始冒險"}</button>
-   ${S.run && S.run.daily ? "" : `<button class="btn daily" data-daily>${BI.flag}<span class="tx">每日挑戰<small>今天：${dailyMods(today()).map(k => DMODS[k][0]).join("、")}${S.daily[today()] ? `・最高 ${S.daily[today()]} 分` : ""}</small></span></button>`}
+   ${S.run && (S.run.daily || S.run.short) ? "" : `<button class="btn" data-quick>${BI.redo}<span class="tx">快速一局<small>約 15 分鐘・一章六層・打完頭目就結束${S.run ? "・目前的冒險會先保留" : ""}</small></span></button>`}
+   ${S.run && (S.run.daily || S.run.short) ? "" : `<button class="btn daily" data-daily>${BI.flag}<span class="tx">每日挑戰<small>今天：${dailyMods(today()).map(k => DMODS[k][0]).join("、")}${S.daily[today()] ? `・最高 ${S.daily[today()]} 分` : ""}</small></span></button>`}
    <button class="btn" data-coll>${BI.trophy}<span class="tx">成就・單字圖鑑・角色<small>${Object.keys(S.ach).length}/${ACH.length} 個成就・${codexN()}/${D.WORDS.length} 個單字</small></span></button>
    <button class="btn" data-rec>${BI.book}學習紀錄與錯題本${dueIds().length ? `（${dueIds().length} 題該複習）` : nm ? `（${nm}）` : ""}</button>
    <button class="btn ghost" data-tut>${BI.flag}新手教學（練習戰）</button>
@@ -587,6 +588,7 @@ function showTitle() {
   s.querySelector("[data-rec]").onclick = () => { AU.play("click"); showRecords(); };
   s.querySelector("[data-help]").onclick = () => { AU.play("click"); showHelp(); };
   s.querySelector("[data-coll]").onclick = () => { AU.play("click"); showColl(); };
+  const qk = s.querySelector("[data-quick]"); if (qk) qk.onclick = () => { AU.play("click"); newQuick(); };
   const dl = s.querySelector("[data-daily]"); if (dl) dl.onclick = () => { AU.play("click"); const m = dailyMods(today());
     modal(`<p class="h2" style="font-size:24px">每日挑戰・${esc(today())}</p><p>只有一章、十層。今天的地圖、開場道具選項和規則，每次挑戰都一樣，可以一直重打刷新最高分。${S.run ? "<br><b>你目前的冒險會先暫停保留，打完每日挑戰再繼續。</b>" : ""}</p>
      <div class="lvrows">${m.map(k => `<span><b>${esc(DMODS[k][0])}</b>：${esc(DMODS[k][1])}</span>`).join("")}</div>
@@ -643,29 +645,32 @@ function showHelp() {
 /* ---------- 冒險流程 ---------- */
 function genMap() {
   const nodes = [];
+  const FL = FLN();
   for (let f = 1; f < FL; f++) for (let l = 0; l < 3; l++) {
     let t;
-    if (f === 1) t = "battle"; else if (f === Math.ceil(FL / 2)) t = "chest"; else if (f === FL - 1) t = "rest";
+    if (f === 1) t = "battle"; else if (f === Math.ceil(FLN() / 2)) t = "chest"; else if (f === FLN() - 1) t = "rest";
     else if (f <= 2) t = wpick([["battle", .6], ["event", .25], ["shop", .15]]);
     else t = wpick([["battle", .4], ["event", .21], ["elite", .13], ["rest", .13], ["shop", .13]]);
-    const next = f < FL - 1 ? [l] : [1];
-    if (f < FL - 1) { if (l > 0 && Math.random() < .5) next.push(l - 1); if (l < 2 && Math.random() < .5) next.push(l + 1); }
+    const next = f < FLN() - 1 ? [l] : [1];
+    if (f < FLN() - 1) { if (l > 0 && Math.random() < .5) next.push(l - 1); if (l < 2 && Math.random() < .5) next.push(l + 1); }
     nodes.push({f, l, t, next});
   }
-  if (!nodes.some(n => n.t === "shop")) { const c = nodes.filter(n => n.f >= 3 && n.f <= FL - 2 && n.t !== "chest"); if (c.length) pick(c).t = "shop"; }
-  nodes.push({f:FL, l:1, t:"boss", next:[]});
+  if (!nodes.some(n => n.t === "shop")) { const c = nodes.filter(n => n.f >= 3 && n.f <= FLN() - 2 && n.t !== "chest"); if (c.length) pick(c).t = "shop"; }
+  nodes.push({f:FLN(), l:1, t:"boss", next:[]});
   return nodes;
 }
-function newRun() { showTarget(); }
+let quickNext = false;
+function newRun() { quickNext = false; showTarget(); }
+function newQuick() { quickNext = true; showTarget(); }
 function showTarget() {
   const cur = S.set.target == null ? 1 : S.set.target;
-  const s = screen("target", `<div class="center scroll"><span class="tag">選擇挑戰等級</span><p class="h2">你這次的目標分數是？</p>
+  const s = screen("target", `<div class="center scroll"><span class="tag">${quickNext ? "快速一局" : "選擇挑戰等級"}</span><p class="h2">你這次的目標分數是？</p>
    <p class="sub" style="color:#d9ccb2">目標越高，題目越難，敵人也越強。每次冒險開始都可以重新選。</p>
    <div class="choice">${TARGETS.map((t, i) => `<button class="btn tgt ${i === cur ? "on" : ""}" data-t="${i}"><b>${t.n}${i === cur ? "<small>上次選的</small>" : ""}</b><span>${esc(t.d)}</span></button>`).join("")}</div>
    <button class="btn ghost sm" data-back>← 回標題</button></div>`);
   s.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
     AU.play("click"); const t = +b.dataset.t; S.set.target = t; save();
-    const mx = (S.asc || {})[t] || 0; if (!mx) return pickChar(t, 0);
+    const mx = (S.asc || {})[t] || 0; if (!mx || quickNext) return pickChar(t, 0);
     modal(`<p class="h2" style="font-size:24px">${esc(TARGETS[t].n)}：選擇挑戰等級</p><p class="note">你已經通關過這個目標。挑戰等級越高，限制越多，效果會累加。</p>
      <div class="choice" style="width:100%">${Array.from({length:mx + 1}, (_, i) => `<button class="btn ${i === mx ? "pri" : ""}" data-asc="${i}">${i ? `挑戰 ${i}` : "一般難度"}<small>${i ? esc(ASC.slice(1, i + 1).join("、")) : "沒有額外限制"}</small></button>`).join("")}</div>
      <div style="text-align:right;margin-top:10px"><button class="btn sm ghost" data-close>取消</button></div>`, (ov, close) => {
@@ -676,7 +681,10 @@ function showTarget() {
 }
 function startRun(target, asc = 0, o = {}) {
   const ch = CHARS.find(c => c.id === (o.char || "rookie")) || CHARS[0];
-  S.run = {target, asc, act:1, ch:ch.id, hp:ch.hp, max:ch.hp, coins:asc >= 5 ? Math.round(ch.coins * .4) : ch.coins, pots:asc >= 5 ? [] : ["tea"], deck:ch.deck.map(k => ({k, up:0})), relics:ch.relic ? [ch.relic] : [], floor:0, map:genMap(), path:[], cur:null, pending:null, asked:0, right:0, kills:0, evSeen:[]};
+  if ((o.short || o.daily) && S.run && !S.run.daily && !S.run.short) S.runBak = S.run;
+  S.run = {short:!!o.short};
+  S.run = {short:!!o.short, target, asc, act:1, ch:ch.id, hp:ch.hp, max:ch.hp, coins:asc >= 5 ? Math.round(ch.coins * .4) : ch.coins, pots:asc >= 5 ? [] : ["tea"], deck:ch.deck.map(k => ({k, up:0})), relics:ch.relic ? [ch.relic] : [], floor:0, map:genMap(), path:[], cur:null, pending:null, asked:0, right:0, kills:0, evSeen:[]};
+  if (o.short) S.run.coins += 40;
   if (o.daily) { const r = S.run; r.daily = o.daily;
     if (dmod("listen")) r.deck.push({k:"replay", up:0}, {k:"replay", up:0});
     if (dmod("fragile")) { r.max -= 10; r.hp = r.max; }
@@ -694,33 +702,33 @@ function resume() {
   if (r.cur) return enterNode(r.cur.f, r.cur.l);
   showMap();
 }
-const nodeAt = (f, l) => run().map.find(n => n.f === f && (n.l === l || f === FL));
+const nodeAt = (f, l) => run().map.find(n => n.f === f && (n.l === l || f === FLN()));
 function reachable() {
   const r = run();
   if (!r.path.length) return r.map.filter(n => n.f === 1);
   const last = r.path[r.path.length - 1], ln = nodeAt(last.f, last.l);
-  return r.map.filter(n => n.f === last.f + 1 && (n.f === FL || ln.next.includes(n.l)));
+  return r.map.filter(n => n.f === last.f + 1 && (n.f === FLN() || ln.next.includes(n.l)));
 }
 const NT = {battle:"戰鬥", elite:"菁英", rest:"休息室", shop:"商店", event:"事件", chest:"寶箱", boss:"頭目"};
 function showMap() {
   const r = run(); B = null;
   if (fxOn() && FXENV.d3 && !S.set.map2d) { try { return showMap3D(); } catch (e) { console.warn("3D map failed", e); } }
-  const H = 88, pad = 56, h = pad * 2 + H * (FL - 1), X = [20, 50, 80];
+  const H = 88, pad = 56, h = pad * 2 + H * (FLN() - 1), X = [20, 50, 80];
   const y = f => h - pad - (f - 1) * H;
   const can = reachable(), canSet = new Set(can.map(n => n.f + "-" + n.l));
-  const inPath = (f, l) => r.path.some(p => p.f === f && (p.l === l || f === FL));
+  const inPath = (f, l) => r.path.some(p => p.f === f && (p.l === l || f === FLN()));
   let lines = "";
   r.map.forEach(n => n.next.forEach(l2 => {
-    const f2 = n.f + 1, x2 = f2 === FL ? 50 : X[l2];
+    const f2 = n.f + 1, x2 = f2 === FLN() ? 50 : X[l2];
     const on = inPath(n.f, n.l) && inPath(f2, l2);
     lines += `<line x1="${X[n.l]}" y1="${y(n.f)}" x2="${x2}" y2="${y(f2)}" stroke="${on ? "#d9b56a" : "#5f7a73"}" stroke-width="${on ? 3.5 : 2}" stroke-dasharray="${on ? "0" : "2 7"}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
   }));
   const last = r.path[r.path.length - 1];
   const nodesH = r.map.map(n => {
-    const id = n.f + "-" + n.l, c = canSet.has(id), d = inPath(n.f, n.l), cur = last && last.f === n.f && (last.l === n.l || n.f === FL);
-    return `<button class="node ${n.t === "boss" ? "boss" : ""} ${c ? "can" : d ? "done" : "lock"} ${cur ? "cur" : ""}" style="left:${n.f === FL ? 50 : X[n.l]}%;top:${y(n.f)}px" data-f="${n.f}" data-l="${n.l}" ${c ? "" : "disabled"} aria-label="${n.f}F ${NT[n.t]}">${ART.ICON[n.t]}</button>`;
+    const id = n.f + "-" + n.l, c = canSet.has(id), d = inPath(n.f, n.l), cur = last && last.f === n.f && (last.l === n.l || n.f === FLN());
+    return `<button class="node ${n.t === "boss" ? "boss" : ""} ${c ? "can" : d ? "done" : "lock"} ${cur ? "cur" : ""}" style="left:${n.f === FLN() ? 50 : X[n.l]}%;top:${y(n.f)}px" data-f="${n.f}" data-l="${n.l}" ${c ? "" : "disabled"} aria-label="${n.f}F ${NT[n.t]}">${ART.ICON[n.t]}</button>`;
   }).join("");
-  const fl = Array.from({length:FL}, (_, i) => `<span class="flabel" style="top:${y(i + 1) - 9}px">${i + 1}F</span>`).join("");
+  const fl = Array.from({length:FLN()}, (_, i) => `<span class="flabel" style="top:${y(i + 1) - 9}px">${i + 1}F</span>`).join("");
   const s = screen("map", `${topBar()}<div class="maphd"><p class="maphead">${r.path.length ? "選擇下一層要去的地方" : "高塔藍圖：選一條路線開始攀登"}<small class="tgtag">第${["一", "二", "三"][actOf() - 1]}章・${esc(D.ACTS[actOf() - 1].n)}</small><small class="tgtag">目標 ${TG().n}${ascN() ? `・挑戰 ${ascN()}` : ""}</small></p>${fxOn() && FXENV.d3 ? `<button class="btn sm" data-m3>3D 高塔</button>` : ""}</div>
    <div class="mapwrap"><div class="mapin" style="height:${h}px"><div class="shaft"></div><svg class="lines" viewBox="0 0 100 ${h}" preserveAspectRatio="none">${lines}</svg>${fl}${nodesH}</div></div>
    <div class="legend">${["battle", "elite", "rest", "shop", "event", "chest"].map(t => `<span>${ART.ICON[t]}${NT[t]}</span>`).join("")}</div>`);
@@ -733,7 +741,7 @@ function showMap() {
 /* ---------- 3D 高塔地圖（CSS 3D） ---------- */
 function showMap3D() {
   const r = run(), can = reachable(), canSet = new Set(can.map(n => n.f + "-" + n.l));
-  const inPath = (f, l) => r.path.some(p => p.f === f && (p.l === l || f === FL));
+  const inPath = (f, l) => r.path.some(p => p.f === f && (p.l === l || f === FLN()));
   const last = r.path[r.path.length - 1], reached = last ? last.f : 0;
   const s = screen("map", `${topBar()}<div class="maphd"><p class="maphead">${r.path.length ? "選擇下一層要去的地方" : "選一條路線開始攀登"}<small class="tgtag">第${["一", "二", "三"][actOf() - 1]}章・${esc(D.ACTS[actOf() - 1].n)}</small><small class="tgtag">目標 ${TG().n}${ascN() ? `・挑戰 ${ascN()}` : ""}</small></p><button class="btn sm" data-m2>平面地圖</button></div>
    <div class="t3wrap" id="t3wrap"><div class="t3bg"></div><div class="t3cam"><div class="t3world" id="t3w"></div></div><div class="t3fog"></div>
@@ -743,14 +751,14 @@ function showMap3D() {
   s.querySelector("[data-m2]").onclick = () => { AU.play("click"); S.set.map2d = true; save(); showMap(); };
   const wrap = s.querySelector("#t3wrap"), world = s.querySelector("#t3w");
   const W0 = wrap.clientWidth || 360, R = Math.round(Math.max(110, Math.min(170, W0 * .34))), HF = 118, TOP = 260, N = 20;
-  const LA = [-36, 0, 36], ang = n => n.f === FL ? 0 : LA[n.l], yOf = f => TOP + (FL - f) * HF, total = TOP + FL * HF + 70;
+  const LA = [-36, 0, 36], ang = n => n.f === FLN() ? 0 : LA[n.l], yOf = f => TOP + (FLN() - f) * HF, total = TOP + FLN() * HF + 70;
   const faceW = 2 * R * Math.tan(Math.PI / N) + 1.5;
   let h = "";
   for (let i = 0; i < N; i++) {
     const a = i * 360 / N;
     h += `<div class="t3face" data-a="${a}" style="width:${faceW}px;height:${total - TOP + 60}px;top:${TOP - 60}px;margin-left:${-faceW / 2}px;transform:rotateY(${a}deg) translateZ(${R}px)"><i class="lit" style="height:${reached ? (reached * HF + 70 + HF / 2) : 0}px"></i><b class="sh"></b></div>`;
   }
-  for (let f = 1; f <= FL; f++) {
+  for (let f = 1; f <= FLN(); f++) {
     const lit = f <= reached;
     for (let i = 0; i < N; i += 1) h += `<div class="t3band ${lit ? "on" : ""}" style="width:${faceW}px;margin-left:${-faceW / 2}px;top:${yOf(f) + HF / 2 - 4}px;transform:rotateY(${i * 360 / N}deg) translateZ(${R + 2}px)"></div>`;
     [-72, 72, 180].forEach(a => { h += `<div class="t3lab ${lit ? "on" : ""}" style="top:${yOf(f) - 10}px;transform:rotateY(${a}deg) translateZ(${R + 3}px)">${f}F</div>`; });
@@ -764,7 +772,7 @@ function showMap3D() {
     h += `<div class="t3edge ${on ? "on" : nx ? "nx" : ""}" style="width:${len}px;top:${(yOf(n.f) + yOf(f2)) / 2}px;margin-left:${-len / 2}px;transform:rotateY(${am}deg) translateZ(${R + 5}px) rotateZ(${rot}deg)"></div>`;
   }));
   r.map.forEach(n => {
-    const id = n.f + "-" + n.l, c = canSet.has(id), d = inPath(n.f, n.l), cur = last && last.f === n.f && (last.l === n.l || n.f === FL);
+    const id = n.f + "-" + n.l, c = canSet.has(id), d = inPath(n.f, n.l), cur = last && last.f === n.f && (last.l === n.l || n.f === FLN());
     h += `<button class="node3 ${n.t === "boss" ? "boss" : ""} ${c ? "can" : d ? "done" : "lock"} ${cur ? "cur" : ""}" style="top:${yOf(n.f)}px;transform:rotateY(${ang(n)}deg) translateZ(${R + 8}px)" data-f="${n.f}" data-l="${n.l}" ${c ? "" : "disabled"} aria-label="${n.f}F ${NT[n.t]}">${ART.ICON[n.t]}</button>`;
   });
   world.innerHTML = h;
@@ -812,7 +820,7 @@ function startBattle(kind) {
   const r = run();
   const tut = kind === "tut";
   const A = D.ACTS[actOf() - 1], key = tut ? "sticky" : kind === "boss" ? A.boss : kind === "elite" ? pick(A.elites) : pick(A.normals);
-  const sf = sFloor(), an = ascN(), E = D.ENEMIES[key], hp = tut ? 20 : Math.round((E.boss ? E.hp : E.hp * (E.elite ? 1 + (sf - 1) * .04 : .85 + (sf - 1) * .06)) * TG().hp * (E.elite && an >= 1 ? 1.15 : 1) * (E.boss && an >= 3 ? 1.15 : 1) * (dmod("tough") ? 1.2 : 1));
+  const sf = sFloor(), an = ascN(), E = D.ENEMIES[key], hp = tut ? 20 : Math.round((E.boss ? E.hp : E.hp * (E.elite ? 1 + (sf - 1) * .04 : .85 + (sf - 1) * .06)) * TG().hp * (E.elite && an >= 1 ? 1.15 : 1) * (E.boss && an >= 3 ? 1.15 : 1) * (dmod("tough") ? 1.2 : 1) * (E.boss && r.short ? .6 : 1));
   const deck = r.deck.map(c => ({k:c.k, up:c.up, id:uidN++}));
   B = {kind, key, tut, step:0, e:{hp, max:hp, blk:0, str:0, weak:0, vuln:0, mi:0, last:-1, phase:0}, p:{blk:0, weak:0, vuln:0, focus:0, thorns:0, lboost:dmod("listen") ? 2 : 0},
        en:3, draw:tut ? deck.slice().reverse() : shuffle(deck), hand:[], disc:[], exh:[], turn:0, combo:0, best:0, asked:0, right:0, missed:0, missIds:[], busy:false, intent:null, lplayed:0, nextEn:0, guardUsed:false, firstOk:false, flashUsed:false, hlUsed:false};
@@ -1163,7 +1171,7 @@ async function win() {
   const sum = {asked:B.asked, right:B.right, best:B.best, missed:B.missed, ids:B.missIds.slice(0, 6)};
   if (B.tut) return endTutorial(true);
   if (B.kind === "boss") {
-    if (actOf() >= ACTN || r.daily) { r.bestC = Math.max(r.bestC || 0, B.best); B = null; return r.daily ? dailyEnd(true) : runWin(sum); }
+    if (actOf() >= ACTN || r.daily || r.short) { r.bestC = Math.max(r.bestC || 0, B.best); B = null; return r.daily ? dailyEnd(true) : runWin(sum); }
     const coinsB = dcoin(60 + rand(20)); r.coins += coinsB;
     r.pending = {type:"reward", coins:coinsB, cards:rollCards(3 + (has("planner") ? 1 : 0) + (dmod("more") ? 1 : 0), true, true), relic:rollRelic(), pot:null, sum, elite:true, actClear:actOf()};
     if (r.pending.relic) gainRelic(r.pending.relic);
@@ -1216,12 +1224,12 @@ function lose() {
   if (B && B.tut) return endTutorial(false);
   if (run() && run().daily) { run().bestC = Math.max(run().bestC || 0, B ? B.best : 0); B = null; return setTimeout(() => dailyEnd(false), 700); }
   const r = run(), f = floorTxt(r), acc = r.asked ? Math.round(r.right / r.asked * 100) : 0;
-  S.stats.runs++; S.stats.best = Math.max(S.stats.best, gFloor()); S.run = null; save(); B = null;
+  S.stats.runs++; S.stats.best = Math.max(S.stats.best, gFloor()); S.run = r.short ? S.runBak || null : null; if (r.short) delete S.runBak; save(); B = null;
   setTimeout(() => {
     const s = screen("over", `<div class="center scroll"><p class="h1" style="font-size:40px">你在${f}倒下了</p>
      <p style="max-width:440px;color:#d9ccb2">答對率 ${acc}%，打倒 ${r.kills} 個敵人。錯題本和紀錄都會保留，複習一下再出發會更強。</p>${learnBox(r)}
      <div class="choice"><button class="btn pri" data-again>再挑戰一次</button><button class="btn" data-rec>看錯題本</button><button class="btn ghost" data-home>回標題畫面</button></div></div>`);
-    s.querySelector("[data-again]").onclick = () => { AU.play("click"); newRun(); };
+    s.querySelector("[data-again]").onclick = () => { AU.play("click"); r.short ? newQuick() : newRun(); };
     s.querySelector("[data-rec]").onclick = () => { AU.play("click"); showRecords(); };
     s.querySelector("[data-home]").onclick = () => { AU.play("click"); showTitle(); };
   }, 700);
@@ -1229,12 +1237,15 @@ function lose() {
 function runWin(sum) {
   const r = run(), acc = r.asked ? Math.round(r.right / r.asked * 100) : 0;
   const ti = r.target != null ? r.target : tIdx(), an = r.asc || 0; S.asc = S.asc || {};
-  const unlocked = an < ASC.length - 1 && (S.asc[ti] || 0) <= an; if (unlocked) S.asc[ti] = an + 1;
-  S.stats.runs++; S.stats.wins++; S.stats.best = ACTN * FL; S.run = null; save(); achCheck({won:{t:ti, a:an}});
-  const s = screen("won", `<div class="center scroll"><span class="tag">第三章・頂樓</span><p class="h1">截止日君王被打倒了！</p>
+  const sh = !!r.short, unlocked = !sh && an < ASC.length - 1 && (S.asc[ti] || 0) <= an; if (unlocked) S.asc[ti] = an + 1;
+  S.stats.runs++; if (!sh) { S.stats.wins++; S.stats.best = ACTN * 10; } S.quickWins = (S.quickWins || 0) + (sh ? 1 : 0);
+  S.run = sh ? S.runBak || null : null; if (sh) delete S.runBak; save(); achCheck(sh ? {boss:1} : {won:{t:ti, a:an}});
+  const s = screen("won", sh ? `<div class="center scroll"><span class="tag">快速一局</span><p class="h1">頭目被打倒了！</p>
+    <p style="max-width:460px;color:#d9ccb2">你完成了一場快速一局（${esc(TARGETS[ti].n)}目標），答對 ${r.right} 題，答對率 ${acc}%。想挑戰完整的三章高塔，就按「開始冒險」。</p>${learnBox(r)}
+    <div class="choice"><button class="btn pri" data-again>再來一局快速的</button><button class="btn" data-rec>看學習紀錄</button><button class="btn ghost" data-home>回標題畫面</button></div></div>` : `<div class="center scroll"><span class="tag">第三章・頂樓</span><p class="h1">截止日君王被打倒了！</p>
     <p style="max-width:460px;color:#d9ccb2">你爬完了整座語擊高塔（${esc(TARGETS[ti].n)}目標${an ? `・挑戰 ${an}` : ""}），答對率 ${acc}%。${unlocked ? `<br><b>解鎖挑戰 ${an + 1}：${esc(ASC[an + 1])}</b>` : ""}</p>${learnBox(r)}
     <div class="choice"><button class="btn pri" data-again>再爬一次（題目會換）</button><button class="btn" data-rec>看學習紀錄</button><button class="btn ghost" data-home>回標題畫面</button></div></div>`);
-  s.querySelector("[data-again]").onclick = () => { AU.play("click"); newRun(); };
+  s.querySelector("[data-again]").onclick = () => { AU.play("click"); sh ? newQuick() : newRun(); };
   s.querySelector("[data-rec]").onclick = () => { AU.play("click"); showRecords(); };
   s.querySelector("[data-home]").onclick = () => { AU.play("click"); showTitle(); };
 }
@@ -1508,14 +1519,14 @@ async function achShow() {
   achBusy = false;
 }
 function pickChar(t, asc) {
-  const ok = CHARS.filter(charOk); if (ok.length < 2) return startRun(t, asc, {char:"rookie"});
+  const ok = CHARS.filter(charOk); if (ok.length < 2) return startRun(t, asc, {char:"rookie", short:quickNext});
   const s = screen("chars", `<div class="center scroll"><span class="tag">選擇角色</span><p class="h2">這次由誰爬塔？</p>
    <p class="sub" style="color:#d9ccb2">每個角色的起始牌組、生命和道具不同。完成成就可以解鎖更多角色。</p>
    <div class="charlist">${CHARS.map(c => { const on = charOk(c), a = c.need && ACH.find(x => x[0] === c.need);
      return `<button class="btn charc ${S.char === c.id && on ? "on" : ""}" data-ch="${c.id}" ${on ? "" : "disabled"} style="--cc:${c.col}"><span class="emb">${CEMB[c.id]}</span><b>${esc(c.n)}</b>
       <span>${on ? `${esc(c.d)}<small>生命 ${c.hp}・金幣 ${c.coins}${c.relic ? `・${esc(D.RELICS[c.relic].n)}` : ""}</small>` : `尚未解鎖<small>完成成就「${esc(a[1])}」：${esc(a[2])}</small>`}</span></button>`; }).join("")}</div>
    <button class="btn ghost sm" data-back>← 重新選目標</button></div>`);
-  s.querySelectorAll("[data-ch]").forEach(b => b.onclick = () => { AU.play("click"); S.char = b.dataset.ch; save(); startRun(t, asc, {char:b.dataset.ch}); });
+  s.querySelectorAll("[data-ch]").forEach(b => b.onclick = () => { AU.play("click"); S.char = b.dataset.ch; save(); startRun(t, asc, {char:b.dataset.ch, short:quickNext}); });
   s.querySelector("[data-back]").onclick = () => { AU.play("click"); showTarget(); };
 }
 /* 每日挑戰：同一天每次的地圖、開場道具選項和規則都一樣 */
@@ -1535,7 +1546,7 @@ function startDaily() {
 }
 function dailyEnd(won) {
   const r = run(); if (!r || !r.daily) return showTitle();
-  const d = r.daily.d, fl = won ? FL : r.floor || 0, score = fl * 100 + r.right * 10 + (r.bestC || 0) * 20 + (won ? 1000 : 0), acc = r.asked ? Math.round(r.right / r.asked * 100) : 0;
+  const d = r.daily.d, fl = won ? FLN() : r.floor || 0, score = fl * 100 + r.right * 10 + (r.bestC || 0) * 20 + (won ? 1000 : 0), acc = r.asked ? Math.round(r.right / r.asked * 100) : 0;
   const prev = S.daily[d] || 0; S.daily[d] = Math.max(prev, score); if (!S.dailyDays.includes(d)) { S.dailyDays.push(d); if (S.dailyDays.length > 120) S.dailyDays.shift(); }
   S.stats.runs++; S.run = S.runBak || null; delete S.runBak; save(); achCheck();
   AU.play(won ? "win" : "lose");
@@ -1731,7 +1742,7 @@ function showSettings() {
     ov.querySelector("[data-inst]").onclick = () => { close(); installHelp(); };
     ov.querySelector("[data-test]").onclick = () => TTS.speak([{text:"Welcome to Lingo Spire. Your meeting starts at nine.", role:"W"}, {text:"Thanks. I'll be there.", role:"M"}]).catch(() => toast("語音無法播放，聽力題會自動改成文字"));
     const h = ov.querySelector("[data-home]"); if (h) h.onclick = () => { close(); TTS.stop(); save(); showTitle(); };
-    const q = ov.querySelector("[data-quit]"); if (q) q.onclick = () => { if (!q.dataset.sure) { q.dataset.sure = 1; q.textContent = "確定放棄？再按一次"; return; } S.stats.runs++; S.run = S.run && S.run.daily ? S.runBak || null : null; delete S.runBak; save(); close(); showTitle(); };
+    const q = ov.querySelector("[data-quit]"); if (q) q.onclick = () => { if (!q.dataset.sure) { q.dataset.sure = 1; q.textContent = "確定放棄？再按一次"; return; } S.stats.runs++; S.run = S.run && (S.run.daily || S.run.short) ? S.runBak || null : null; delete S.runBak; save(); close(); showTitle(); };
     const w = ov.querySelector("[data-wipe]"); w.onclick = () => { if (!w.dataset.sure) { w.dataset.sure = 1; w.textContent = "會刪掉錯題本和統計，再按一次"; return; } const set = S.set; S = fill({}); S.set = set; save(); close(); showTitle(); toast("紀錄已清除"); };
   });
 }

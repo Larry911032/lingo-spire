@@ -405,8 +405,8 @@ READ.forEach((x,i)=>Q.push({id:"r"+i,k:"r",lv:x[0],p:x[1],q:x[2],o:x[3],e:x[4]})
 return {Q, WORDS, CARDS, STARTER, RELICS, POTIONS, ENEMIES, NORMALS, ELITES, ACTS};
 })();
 /* 高階題庫擴充：data4.js～data7.js 用 LS_ADD 加入 700 分以上與母語程度題目 */
-window.LS_ADD = (lv, o) => {
-  const D = window.LS_DATA, Q = D.Q, P = (k, i) => k + lv + "_" + i;
+window.LS_ADD = (lv, o, tag = "") => {
+  const D = window.LS_DATA, Q = D.Q, P = (k, i) => k + lv + tag + "_" + i;
   (o.VOCAB || []).forEach((x, i) => Q.push({id:P("v", i), k:"v", lv, q:x[0], o:x[1], e:x[2]}));
   (o.WORDS || []).forEach((x, i) => { D.WORDS.push([x[0], x[1], lv, x[2]]); Q.push({id:P("m", i), k:"m", lv, w:x[0], mean:x[1], ex:x[2]}); });
   (o.GRAMMAR || []).forEach((x, i) => Q.push({id:P("g", i), k:"g", lv, q:x[0], o:x[1], e:x[2]}));

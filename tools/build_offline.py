@@ -12,7 +12,7 @@ h = h.replace('url(img/title-clocktower.jpg)', 'url(%s)' % imgs['img/title-clock
 h = re.sub(r'<link rel="(manifest|apple-touch-icon|icon)"[^>]*>\n?', '', h)
 fix = '''<script>window.__IMG=%s;new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){if(n.nodeType!==1)continue;const L=n.tagName==="IMG"?[n]:n.querySelectorAll("img");for(const i of L){const s=i.getAttribute("src");if(s&&window.__IMG[s])i.src=window.__IMG[s];}}}).observe(document.documentElement,{childList:true,subtree:true});</script>''' % json.dumps(imgs)
 h = h.replace('<script src="data.js"></script>', fix + '\n<script src="data.js"></script>', 1)
-for f in ['data.js', 'data4.js', 'data5.js', 'data6.js', 'data7.js', 'data8.js', 'art.js', 'skin.js', 'game.js']:
+for f in ['data.js', 'data4.js', 'data5.js', 'data6.js', 'data7.js', 'data8.js', 'data9.js', 'scenes.js', 'art.js', 'skin.js', 'game.js']:
     js = open(B + f, encoding='utf8').read().replace('</script', '<\\/script')
     tag = '<script src="%s"></script>' % f
     assert tag in h, f
