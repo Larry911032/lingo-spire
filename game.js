@@ -980,7 +980,7 @@ function updB() {
   $("hint").textContent = hint;
   $("hand").innerHTML = B.hand.map((c, i) => cardHTML(c, i, `${canPlay(c) ? "" : "no"} ${c.fresh ? "draw" : ""} ${sug && canPlay(c) && sug(c) ? "sug" : ""}`)).join("");
   const hw = $("hand").clientWidth, cw = ($("hand").querySelector(".card") || {}).offsetWidth || 110;
-  const mg = n ? Math.min(-6, Math.max(-cw * .46, (Math.min(hw, innerWidth - 24) - 26 - n * cw) / (2 * n) - 1)) : 0;
+  const mg = n ? Math.min(-6, Math.max(-cw * .46, (Math.min(hw, innerWidth - 24) - 36 - n * cw) / (2 * n) - 1)) : 0;
   $("hand").querySelectorAll(".card").forEach((el, i) => {
     const off = i - (n - 1) / 2; el.style.transform = `rotate(${off * 3.5}deg) translateY(${Math.abs(off) * 4}px)`; el.style.zIndex = i + 1; if (hw) el.style.margin = `0 ${mg}px`;
     if (B.hand[i].fresh) el.style.animationDelay = (i * .06) + "s";
