@@ -3,6 +3,7 @@
 "use strict";
 const D = window.LS_DATA, ART = window.LS_ART, SK = window.LS_SKIN;
 const FOEIMG = {boss: "boss-deadline-king.webp"};
+const foeImg = E => FOEIMG[E.art] || `foe-${E.art}.webp`;
 /* ---------- 目標分數（難度） ---------- */
 const TARGETS = [
   {n:"500 分", lv:2, d:"基礎單字、常見文法、短對話", hp:.9, dmg:.9},
@@ -15,6 +16,15 @@ const TARGETS = [
 const LVBAND = {1:"約 300–400 分", 2:"約 450–550 分", 3:"約 600–650 分", 4:"約 700–780 分", 5:"約 800–880 分", 6:"約 900–990 分", 7:"母語程度"};
 const tIdx = () => { const r = S.run; const t = r && r.target != null ? r.target : S.set.target; return Math.max(0, Math.min(TARGETS.length - 1, t == null ? 1 : t)); };
 const TG = () => TARGETS[tIdx()];
+/* 三章高塔：每章 FL 層（最後一層是頭目） */
+const FL = 10, ACTN = 3;
+const actOf = () => (S.run && S.run.act) || 1;
+const gFloor = () => { const r = S.run; return r ? (actOf() - 1) * FL + (r.floor || 0) : 0; };
+const sFloor = () => 1 + Math.max(0, gFloor() - 1) * 12 / (ACTN * FL - 1);
+const floorTxt = r => r && r.floor ? `第${["一", "二", "三"][(r.act || 1) - 1]}章 ${r.floor}F` : "大廳";
+/* 挑戰等級：通關後解鎖，效果會累加 */
+const ASC = ["", "菁英敵人生命 +15%", "一般敵人傷害 +10%", "頭目生命 +15%", "休息室回復變少", "起始金幣變少、沒有起始藥劑"];
+const ascN = () => (S.run && S.run.asc) || 0;
 /* ---------- 3D 特效等級 ---------- */
 const FXENV = (() => {
   const mm = q => { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
@@ -51,7 +61,8 @@ function fill(s) {
   s.v = 1;
   s.stats = Object.assign({ans:0, ok:0, by:{}, runs:0, wins:0, best:0}, s.stats || {});
   s.mist = s.mist || {};
-  s.set = Object.assign({rate:.95, exam:false, sfx:true, bgm:true, fx:"auto", target:1}, s.set || {});
+  s.set = Object.assign({rate:.95, exam:false, sfx:true, bgm:true, fx:"auto", target:1, quiz:"every", accent:"mix"}, s.set || {});
+  s.tags = s.tags || {};
   s.lvs = s.lvs || {};
   s.recent = Array.isArray(s.recent) ? s.recent : [];
   s.roll = Array.isArray(s.roll) ? s.roll : [];
@@ -132,14 +143,21 @@ const TTS = (() => {
   const fem = /female|samantha|zira|aria|jenny|karen|moira|tessa|victoria|susan|allison|ava|serena|libby|sonia|natasha|emma|michelle|google us english/i;
   const mal = /\bmale|david|mark|guy|daniel|alex|fred|tom|aaron|ryan|christopher|eric|james|arthur|google uk english male|roger|steffan/i;
   function loadV() { if (!ok) return; try { voices = speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang)); } catch (e) { voices = []; } }
+  /* 語音品質：優先用裝置上的自然語音（Natural、Neural、Premium、Enhanced、Online、Google），避開機器味重的 */
+  const qual = v => (/natural|neural|premium|enhanced|online/i.test(v.name) ? 6 : 0) + (/google/i.test(v.name) ? 3 : 0) + (v.localService === false ? 1 : 0) - (/compact|espeak|robot|novelty|bad news|bells|whisper|zarvox|trinoids|albert|bubbles|cellos|organ|hysterical/i.test(v.name) ? 10 : 0);
+  const ACC = {us:/en[-_]us/i, gb:/en[-_]gb/i, au:/en[-_]au/i, ca:/en[-_]ca/i, ie:/en[-_]ie/i, nz:/en[-_]nz/i};
+  const ACCN = {us:"美國", gb:"英國", au:"澳洲", ca:"加拿大", ie:"愛爾蘭", nz:"紐西蘭"};
+  function accents() { if (!voices.length) loadV(); return Object.keys(ACC).filter(a => voices.some(v => ACC[a].test(v.lang) && qual(v) > -5)); }
   if (ok) { loadV(); try { speechSynthesis.addEventListener("voiceschanged", loadV); } catch (e) { speechSynthesis.onvoiceschanged = loadV; } }
-  function voice(role) {
+  function voice(role, acc) {
     if (!voices.length) loadV();
-    const us = voices.filter(v => /en[-_]us/i.test(v.lang)), pool = us.length ? us : voices;
-    if (!pool.length) return null;
-    if (role === "M") return pool.find(v => mal.test(v.name) && !/female/i.test(v.name)) || null;
-    if (role === "W") return pool.find(v => fem.test(v.name) && !/\bmale/i.test(v.name)) || pool[0];
-    return pool.find(v => /google us english/i.test(v.name)) || pool.find(v => fem.test(v.name)) || pool[0];
+    const want = ACC[acc] || ACC.us, inAcc = voices.filter(v => want.test(v.lang) && qual(v) > -5);
+    const pool = (inAcc.length ? inAcc : voices.filter(v => ACC.us.test(v.lang))).slice().sort((a, b) => qual(b) - qual(a));
+    const all = pool.length ? pool : voices;
+    if (!all.length) return null;
+    if (role === "M") return all.find(v => mal.test(v.name) && !/female/i.test(v.name)) || null;
+    if (role === "W") return all.find(v => fem.test(v.name) && !/\bmale/i.test(v.name)) || all[0];
+    return all[0];
   }
   function speak(lines, mult = 1) {
     return new Promise((res, rej) => {
@@ -150,8 +168,8 @@ const TTS = (() => {
       const next = () => {
         if (my !== token) return;
         if (i >= lines.length) { clearTimeout(guard); res(); return; }
-        const L = lines[i++], u = new SpeechSynthesisUtterance(L.text), v = voice(L.role);
-        u.lang = "en-US"; if (v) u.voice = v;
+        const L = lines[i++], u = new SpeechSynthesisUtterance(L.text), v = voice(L.role, L.acc);
+        u.lang = v ? v.lang : "en-US"; if (v) u.voice = v;
         u.rate = Math.min(1.6, S.set.rate * mult);
         u.pitch = L.role === "M" ? (v ? .95 : .7) : L.role === "W" ? 1.15 : 1;
         u.onstart = () => { started = true; };
@@ -164,7 +182,15 @@ const TTS = (() => {
   }
   function stop() { token++; if (ok) try { speechSynthesis.cancel(); } catch (e) {} }
   function prime() { if (!ok) return; try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; u.lang = "en-US"; speechSynthesis.speak(u); } catch (e) {} }
-  return {ok, speak, stop, prime};
+  /* 每題替說話者分配口音：混合模式約 美 40%、英 30%、澳 20%、加 10%，只用裝置上有的 */
+  function cast(roles) {
+    const have = accents(), out = {};
+    const pool = S.set.accent === "us" ? ["us"] : [["us", 4], ["gb", 3], ["au", 2], ["ca", 1]].filter(x => have.includes(x[0]));
+    roles.forEach(r => { out[r] = S.set.accent === "us" || !pool.length ? "us" : wpick(pool); });
+    return out;
+  }
+  const accName = a => ACCN[a] || "美國";
+  return {ok, speak, stop, prime, cast, accName, accents};
 })();
 
 /* ---------- 共用介面 ---------- */
@@ -218,7 +244,7 @@ function bindRelics(root) {
 }
 function topBar(extra = "") {
   const r = run();
-  return `<div class="top"><span class="pill">${ICONS.heart}${r.hp}/${r.max}</span><span class="pill">${ICONS.coin}${r.coins}</span><span class="pill">${r.floor ? r.floor + "F" : "大廳"}</span>
+  return `<div class="top"><span class="pill">${ICONS.heart}${r.hp}/${r.max}</span><span class="pill">${ICONS.coin}${r.coins}</span><span class="pill">${floorTxt(r)}</span>
   ${r.tut ? `<span class="pill" style="color:var(--gold)">練習戰</span>` : ""}<span class="relics">${r.relics.map(relicHTML).join("")}</span><span class="pots">${[0, 1].map(i => potHTML(r.pots[i], i)).join("")}</span><span class="sp"></span>${extra}
   <button class="icb" data-help aria-label="怎麼玩" style="font:700 20px var(--num)">?</button><button class="icb" data-deck aria-label="查看牌組">${ICONS.deck}</button><button class="icb" data-set aria-label="設定">${ICONS.gear}</button></div>`;
 }
@@ -235,7 +261,21 @@ function desc(c) {
   const E = eff(c), p = [];
   if (E.dmg) p.push(`造成 ${E.dmg} 傷害${E.hits > 1 ? `，共 ${E.hits} 次` : ""}`);
   if (E.comboX) p.push("連擊 3 以上傷害加倍");
+  if (E.comboDmg) p.push(`連擊每 1 層傷害 +${E.comboDmg}`);
+  if (E.lcount) p.push(`本場每出過 1 張聽力卡傷害 +${E.lcount}`);
+  if (E.exAll) p.push(`移除手上其他所有牌，每張造成 ${E.exAll} 傷害`);
   if (E.blk) p.push(`獲得 ${E.blk} 格擋`);
+  if (E.comboBlk) p.push(`連擊每 1 層格擋 +${E.comboBlk}`);
+  if (E.dblBlk) p.push("格擋加倍");
+  if (E.blkDmg) p.push("造成等同目前格擋的傷害");
+  if (E.guard) p.push("每回合第一次答錯不會中斷連擊");
+  if (E.recycle) p.push(`每移除 1 張牌獲得 ${E.recycle} 格擋`);
+  if (E.mblk) p.push(`每回合開始獲得 ${E.mblk} 格擋`);
+  if (E.xdraw) p.push(`每回合多抽 ${E.xdraw} 張`);
+  if (E.vboost) p.push(`單字卡傷害 +${E.vboost}`);
+  if (E.lboost) p.push(`聽力卡傷害 +${E.lboost}`);
+  if (E.nextEn) p.push(`下回合能量 +${E.nextEn}`);
+  if (E.comboDraw) p.push(`連擊 3 以上再抽 ${E.comboDraw} 張`);
   if (E.vuln) p.push(`敵人易傷 ${E.vuln}`);
   if (E.weak) p.push(`敵人虛弱 ${E.weak}`);
   if (E.thorns) p.push(`反刺 ${E.thorns}`);
@@ -260,10 +300,10 @@ function showDeck(cards, title, onPick, filter) {
     ov.querySelectorAll(".card").forEach(b => b.onclick = () => { if (onPick) { AU.play("click"); close(); onPick(+b.dataset.i); } });
   });
 }
-function rollCards(n, rareBoost) {
+function rollCards(n, rareBoost, allRare) {
   const pool = Object.keys(D.CARDS).filter(k => D.CARDS[k].r > 0), out = [];
   while (out.length < n) {
-    const r = Math.random() < (rareBoost ? .5 : .25) ? 2 : 1;
+    const r = allRare || Math.random() < (rareBoost ? .5 : .25) ? 2 : 1;
     const opts = pool.filter(k => D.CARDS[k].r === r && !out.includes(k));
     if (opts.length) out.push(pick(opts));
   }
@@ -284,6 +324,14 @@ function streak() {
 const dueIds = () => Object.keys(S.mist).filter(id => (S.mist[id].due || 0) <= Date.now() && qById(id));
 function rollAcc() { const r = S.roll.slice(-24); return r.length >= 10 ? r.reduce((a, b) => a + b, 0) / r.length : null; }
 function levelName() { const a = rollAcc(); return `${TG().n}目標・` + (a == null ? "標準（答滿 10 題後自動微調）" : a >= .8 ? "偏難（你最近答對率很高）" : a < .5 ? "偏易（先把基礎打穩）" : "標準"); }
+const GTAGS = [["倒裝句", /倒裝/], ["假設語氣", /假設|wish|would have|Were it|Had it|would rather|high time/], ["關係詞", /關係|whose|whom|whereby|of whom|先行詞/], ["主詞動詞一致", /單數|複數|一致/],
+  ["分詞與不定詞", /分詞|V-ing|動名詞|不定詞|原形動詞\b|so as to|worth/], ["比較級", /比較級|最高級/], ["時態", /時態|完成式|過去式|現在式|未來式|By the time/],
+  ["連接詞與介系詞", /連接詞|介系詞|Despite|Although|in case|whereas|子句/], ["代名詞", /受格|所有格|代名詞|反身/], ["詞性", /副詞|形容詞|名詞|詞性/]];
+function qTag(q) {
+  if (q.k === "g") { const s = (q.e || "") + " " + (q.q || ""); for (const [t, re] of GTAGS) if (re.test(s)) return t; return "其他文法"; }
+  return {v:"字彙搭配", m:"單字字義", p1:"聽力 Part 1", p2:"聽力 Part 2", p3:"聽力 Part 3/4", r:"閱讀 Part 7"}[q.k] || "其他";
+}
+function weakTags(minN = 3) { return Object.entries(S.tags || {}).filter(([t, x]) => x[1] >= minN).map(([t, x]) => ({t, ok:x[0], n:x[1], acc:x[0] / x[1]})).sort((a, b) => a.acc - b.acc); }
 function scoreEst() {
   let best = 0; const rows = [];
   for (let lv = 1; lv <= 7; lv++) { const x = S.lvs[lv]; if (!x || !x[1]) continue; rows.push([lv, x[0], x[1]]); if (x[1] >= 6 && x[0] / x[1] >= .7) best = lv; }
@@ -292,7 +340,7 @@ function scoreEst() {
 }
 function lvW(lv) {
   if (B && B.tut) return lv === 1 ? 1 : .02;
-  const c = TG().lv, f = run() ? Math.max(1, run().floor) : 4;
+  const c = TG().lv, f = run() ? Math.max(1, sFloor()) : 4;
   const a = rollAcc(), adj = a == null ? 0 : a >= .8 ? .55 : a < .5 ? -.7 : 0;
   const pos = c - 1 + (f - 1) / 12 * 1.5 + adj, d = lv - pos;
   return Math.exp(-d * d / .6) + (Math.abs(d) < 2.2 ? .015 : .0005);
@@ -317,12 +365,16 @@ function buildQ(q) {
         ? {html:`<p class="note">選出這個單字的中文意思</p><p class="qtext" style="font:700 32px var(--disp)">${esc(q.w)}</p>`, opts:[{t:q.mean, ok:true}, ...others.map(w => ({t:w[1], ok:false}))], expl:`${q.w}＝${q.mean}。例句：${q.ex}`, auto:[{text:q.w, role:"N"}], say:q.ex}
         : {html:`<p class="note">哪一個英文單字是這個意思？</p><p class="qtext" style="font:700 28px var(--body)">${esc(q.mean)}</p>`, opts:[{t:q.w, ok:true}, ...others.map(w => ({t:w[0], ok:false}))], expl:`${q.w}＝${q.mean}。例句：${q.ex}`, say:q.ex};
     }
-    case "p2":
-      return {html:`<p class="note">聽題目，選出最適合的回應。題目不會顯示文字，可以重播。</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), lines:[{text:q.s, role:Math.random() < .5 ? "M" : "W", gap:700}], expl:q.e, tr:`題目：${q.s}`, hideQ:q.s};
+    case "p2": {
+      const ro = Math.random() < .5 ? "M" : "W", ca = TTS.cast([ro, "N"]);
+      return {html:`<p class="note">聽題目，選出最適合的回應。題目不會顯示文字，可以重播。</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), lines:[{text:q.s, role:ro, gap:700, acc:ca[ro]}], optAcc:ca.N, expl:q.e, tr:`題目（${TTS.accName(ca[ro])}口音）：${q.s}`, hideQ:q.s};
+    }
     case "p1":
-      return {html:`<div class="scene"><span class="ph">${ICONS.photo}</span><div><b>照片內容</b><div>${esc(q.scene)}</div></div></div><p class="note">四個選項都只用聽的，選出最符合照片的描述。</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), lines:[], expl:q.e};
-    case "p3":
-      return {html:`<p class="note">聽完${q.d.length > 1 ? "對話" : "這段話"}後回答：</p><p class="qtext">${esc(q.q)}</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), lines:q.d.map(x => ({text:x[1], role:x[0], gap:450})), expl:q.e, tr:q.d.map(x => `${role(x[0])}：${x[1]}`).join("\n")};
+      return {optAcc:TTS.cast(["N"]).N, html:`<div class="scene"><span class="ph">${ICONS.photo}</span><div><b>照片內容</b><div>${esc(q.scene)}</div></div></div><p class="note">四個選項都只用聽的，選出最符合照片的描述。</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), lines:[], expl:q.e};
+    case "p3": {
+      const ca = TTS.cast([...new Set(q.d.map(x => x[0]))]);
+      return {html:`<p class="note">聽完${q.d.length > 1 ? "對話" : "這段話"}後回答：</p><p class="qtext">${esc(q.q)}</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), lines:q.d.map(x => ({text:x[1], role:x[0], gap:450, acc:ca[x[0]]})), expl:q.e, tr:q.d.map(x => `${role(x[0])}（${TTS.accName(ca[x[0]])}口音）：${x[1]}`).join("\n")};
+    }
     case "r":
       return {html:`<div class="passage">${esc(q.p)}</div><p class="qtext">${esc(q.q)}</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), expl:q.e};
   }
@@ -331,6 +383,7 @@ function record(q, ok, my) {
   const st = S.stats; st.ans++; if (ok) st.ok++;
   st.by[q.k] = st.by[q.k] || [0, 0]; st.by[q.k][1]++; if (ok) st.by[q.k][0]++;
   const L = S.lvs[q.lv] = S.lvs[q.lv] || [0, 0]; L[1]++; if (ok) L[0]++;
+  const tg = qTag(q), T = S.tags[tg] = S.tags[tg] || [0, 0]; T[1]++; if (ok) T[0]++;
   const now = Date.now();
   if (!ok) { const m = S.mist[q.id] || {n:0}; m.n = Math.min(3, m.n + 1); m.t = now; m.my = my; m.due = now + 10 * MIN; S.mist[q.id] = m; }
   else if (S.mist[q.id]) { const m = S.mist[q.id]; if (--m.n <= 0) { delete S.mist[q.id]; S.learned++; if (run()) run().fixed = (run().fixed || 0) + 1; } else m.due = now + (m.n >= 2 ? DAY : 3 * DAY); }
@@ -347,7 +400,7 @@ function ask(q, o = {}) {
     const b = buildQ(q), opts = shuffle(b.opts), col = o.color || KCOL[q.k]; b.rate = q.lv >= 7 ? 1.2 : q.lv >= 6 ? 1.08 : 1;
     const audioOpts = q.k === "p1" || (q.k === "p2" && S.set.exam);
     let lines = (b.lines || []).slice();
-    if (audioOpts) lines = lines.concat(opts.map((x, i) => ({text:`${LET[i]}. ${x.t}`, role:"N", gap:650})));
+    if (audioOpts) lines = lines.concat(opts.map((x, i) => ({text:`${LET[i]}. ${x.t}`, role:"N", gap:650, acc:b.optAcc})));
     const listen = lines.length > 0;
     const limit = FAST[q.k] + (has("watch") ? 4 : 0);
     const ov = document.createElement("div"); ov.className = "ov";
@@ -379,7 +432,7 @@ function ask(q, o = {}) {
       if (!lines.length) return;
       if (!TTS.ok) { showText("這個瀏覽器不支援英文語音，已改成文字顯示。"); return; }
       wave.classList.add("on"); AU.duck(true);
-      try { await TTS.speak(answered ? (b.lines || []).concat(audioOpts ? opts.map((x, i) => ({text:`${LET[i]}. ${x.t}`, role:"N", gap:500})) : []) : lines, b.rate); played = true; }
+      try { await TTS.speak(answered ? (b.lines || []).concat(audioOpts ? opts.map((x, i) => ({text:`${LET[i]}. ${x.t}`, role:"N", gap:500, acc:b.optAcc})) : []) : lines, b.rate); played = true; }
       catch (e) { if (!answered) showText("語音沒有播放出來，已改成文字顯示。"); }
       wave.classList.remove("on"); AU.duck(false);
       startTimer();
@@ -429,8 +482,8 @@ function showTitle() {
   const st = S.stats, acc = st.ans ? Math.round(st.ok / st.ans * 100) : 0, nm = Object.keys(S.mist).length;
   const s = screen("title", `<div class="art"><img src="img/title-clocktower.jpg" alt="" decoding="async"></div>${motes(22)}
    <div class="menu"><span class="en">LINGO SPIRE</span><h1 class="h1">語擊高塔</h1><div class="rule"></div>
-   <p style="margin:0 0 8px;max-width:380px;color:#d9ccb2">一座被截止日詛咒的辦公高塔。每一張卡都是一道多益題，答對效果全開，答錯效果打折。從 1F 爬到 13F，打倒截止日君王。</p>
-   ${S.run ? `<button class="btn pri" data-cont>${BI.sword}繼續冒險（${S.run.floor ? S.run.floor + "F" : "大廳"}）</button>` : ""}
+   <p style="margin:0 0 8px;max-width:380px;color:#d9ccb2">一座被截止日詛咒的辦公高塔。每一張卡都是一道多益題，答對效果全開，答錯效果打折。爬過三章、每章十層，打倒最頂樓的截止日君王。</p>
+   ${S.run ? `<button class="btn pri" data-cont>${BI.sword}繼續冒險（${floorTxt(S.run)}）</button>` : ""}
    <button class="btn ${S.run ? "" : "pri"}" data-new>${S.run ? BI.redo + "重新開始" : BI.sword + "開始冒險"}</button>
    <button class="btn" data-rec>${BI.book}學習紀錄與錯題本${dueIds().length ? `（${dueIds().length} 題該複習）` : nm ? `（${nm}）` : ""}</button>
    <button class="btn ghost" data-tut>${BI.flag}新手教學（練習戰）</button>
@@ -465,7 +518,7 @@ function showHelp() {
    <li><b>出牌：</b>每回合 3 點能量、5 張手牌。點一張卡，答題，答對效果全開。</li>
    <li><b>該擋就擋：</b>敵人要打你時，出藍色文法卡拿「格擋」；敵人在防禦或變強時，就出紅色單字卡猛打。</li>
    <li><b>結束回合：</b>能量用完或不想出了，就按「結束回合」，換敵人行動。</li>
-   <li><b>爬塔：</b>打贏可以挑一張新卡加入牌組，在地圖上選路線，一路爬到 13F 打頭目。倒下就從頭開始，但錯題本和紀錄會留著。</li>
+   <li><b>爬塔：</b>打贏可以挑一張新卡加入牌組，在地圖上選路線，高塔分三章，每章十層，第十層是頭目。打倒頭目進入下一章，三章都通關會解鎖更難的「挑戰等級」。倒下就從頭開始，但錯題本和紀錄會留著。</li>
   </ol>
   <p style="margin:12px 0 4px"><b>答題規則</b></p>
   <ul class="help" style="padding-left:20px;margin:4px 0">
@@ -474,6 +527,8 @@ function showHelp() {
    <li>錯題會在 10 分鐘後、1 天後、3 天後再出現，答對幾次才算練熟（間隔複習）。</li>
    <li>開局選目標分數（500 分到 990 分，再到母語程度）。目標越高，題目越難、敵人越強。</li>
    <li>題目難度也會照你最近的答對率自動微調，越往高樓也越難。學習紀錄會依答對的題目等級估算大概的多益分數。</li>
+   <li>學習紀錄裡有 30 題的模擬考（估聽力、閱讀和總分）和弱點分析，可以針對最弱的文法點或題型練 10 題。</li>
+   <li>設定裡可以改答題節奏（每張都答、基本牌免答、每回合一題）和聽力口音（混合美、英、澳、加口音，或只用美國口音）。</li>
   </ul>
   <div style="display:grid;gap:6px;font-size:15px">
    <div><span class="kbd" style="background:var(--v)"></span><b>單字卡</b>（攻擊）：Part 5 字彙題、單字字義</div>
@@ -494,16 +549,16 @@ function showHelp() {
 /* ---------- 冒險流程 ---------- */
 function genMap() {
   const nodes = [];
-  for (let f = 1; f <= 12; f++) for (let l = 0; l < 3; l++) {
+  for (let f = 1; f < FL; f++) for (let l = 0; l < 3; l++) {
     let t;
-    if (f === 1) t = "battle"; else if (f === 6) t = "chest"; else if (f === 12) t = "rest";
-    else if (f <= 3) t = wpick([["battle", .6], ["event", .25], ["shop", .15]]);
+    if (f === 1) t = "battle"; else if (f === Math.ceil(FL / 2)) t = "chest"; else if (f === FL - 1) t = "rest";
+    else if (f <= 2) t = wpick([["battle", .6], ["event", .25], ["shop", .15]]);
     else t = wpick([["battle", .42], ["event", .18], ["elite", .14], ["rest", .13], ["shop", .13]]);
-    const next = f < 12 ? [l] : [1];
-    if (f < 12) { if (l > 0 && Math.random() < .5) next.push(l - 1); if (l < 2 && Math.random() < .5) next.push(l + 1); }
+    const next = f < FL - 1 ? [l] : [1];
+    if (f < FL - 1) { if (l > 0 && Math.random() < .5) next.push(l - 1); if (l < 2 && Math.random() < .5) next.push(l + 1); }
     nodes.push({f, l, t, next});
   }
-  nodes.push({f:13, l:1, t:"boss", next:[]});
+  nodes.push({f:FL, l:1, t:"boss", next:[]});
   return nodes;
 }
 function newRun() { showTarget(); }
@@ -513,11 +568,19 @@ function showTarget() {
    <p class="sub" style="color:#d9ccb2">目標越高，題目越難，敵人也越強。每次冒險開始都可以重新選。</p>
    <div class="choice">${TARGETS.map((t, i) => `<button class="btn tgt ${i === cur ? "on" : ""}" data-t="${i}"><b>${t.n}${i === cur ? "<small>上次選的</small>" : ""}</b><span>${esc(t.d)}</span></button>`).join("")}</div>
    <button class="btn ghost sm" data-back>← 回標題</button></div>`);
-  s.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { AU.play("click"); S.set.target = +b.dataset.t; save(); startRun(+b.dataset.t); });
+  s.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
+    AU.play("click"); const t = +b.dataset.t; S.set.target = t; save();
+    const mx = (S.asc || {})[t] || 0; if (!mx) return startRun(t, 0);
+    modal(`<p class="h2" style="font-size:24px">${esc(TARGETS[t].n)}：選擇挑戰等級</p><p class="note">你已經通關過這個目標。挑戰等級越高，限制越多，效果會累加。</p>
+     <div class="choice" style="width:100%">${Array.from({length:mx + 1}, (_, i) => `<button class="btn ${i === mx ? "pri" : ""}" data-asc="${i}">${i ? `挑戰 ${i}` : "一般難度"}<small>${i ? esc(ASC.slice(1, i + 1).join("、")) : "沒有額外限制"}</small></button>`).join("")}</div>
+     <div style="text-align:right;margin-top:10px"><button class="btn sm ghost" data-close>取消</button></div>`, (ov, close) => {
+      ov.querySelectorAll("[data-asc]").forEach(x => x.onclick = () => { close(); startRun(t, +x.dataset.asc); });
+    });
+  });
   s.querySelector("[data-back]").onclick = () => { AU.play("click"); showTitle(); };
 }
-function startRun(target) {
-  S.run = {target, hp:60, max:60, coins:70, pots:["tea"], deck:D.STARTER.map(k => ({k, up:0})), relics:[], floor:0, map:genMap(), path:[], cur:null, pending:null, asked:0, right:0, kills:0};
+function startRun(target, asc = 0) {
+  S.run = {target, asc, act:1, hp:60, max:60, coins:asc >= 5 ? 30 : 70, pots:asc >= 5 ? [] : ["tea"], deck:D.STARTER.map(k => ({k, up:0})), relics:[], floor:0, map:genMap(), path:[], cur:null, pending:null, asked:0, right:0, kills:0};
   const opts = shuffle(Object.keys(D.RELICS).filter(k => k !== "mug")).slice(0, 3);
   S.run.pending = {type:"bless", opts};
   save();
@@ -531,34 +594,34 @@ function resume() {
   if (r.cur) return enterNode(r.cur.f, r.cur.l);
   showMap();
 }
-const nodeAt = (f, l) => run().map.find(n => n.f === f && (n.l === l || f === 13));
+const nodeAt = (f, l) => run().map.find(n => n.f === f && (n.l === l || f === FL));
 function reachable() {
   const r = run();
   if (!r.path.length) return r.map.filter(n => n.f === 1);
   const last = r.path[r.path.length - 1], ln = nodeAt(last.f, last.l);
-  return r.map.filter(n => n.f === last.f + 1 && (n.f === 13 || ln.next.includes(n.l)));
+  return r.map.filter(n => n.f === last.f + 1 && (n.f === FL || ln.next.includes(n.l)));
 }
 const NT = {battle:"戰鬥", elite:"菁英", rest:"休息室", shop:"商店", event:"事件", chest:"寶箱", boss:"頭目"};
 function showMap() {
   const r = run(); B = null;
   if (fxOn() && FXENV.d3 && !S.set.map2d) { try { return showMap3D(); } catch (e) { console.warn("3D map failed", e); } }
-  const H = 88, pad = 56, h = pad * 2 + H * 12, X = [20, 50, 80];
+  const H = 88, pad = 56, h = pad * 2 + H * (FL - 1), X = [20, 50, 80];
   const y = f => h - pad - (f - 1) * H;
   const can = reachable(), canSet = new Set(can.map(n => n.f + "-" + n.l));
-  const inPath = (f, l) => r.path.some(p => p.f === f && (p.l === l || f === 13));
+  const inPath = (f, l) => r.path.some(p => p.f === f && (p.l === l || f === FL));
   let lines = "";
   r.map.forEach(n => n.next.forEach(l2 => {
-    const f2 = n.f + 1, x2 = f2 === 13 ? 50 : X[l2];
+    const f2 = n.f + 1, x2 = f2 === FL ? 50 : X[l2];
     const on = inPath(n.f, n.l) && inPath(f2, l2);
     lines += `<line x1="${X[n.l]}" y1="${y(n.f)}" x2="${x2}" y2="${y(f2)}" stroke="${on ? "#d9b56a" : "#5f7a73"}" stroke-width="${on ? 3.5 : 2}" stroke-dasharray="${on ? "0" : "2 7"}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
   }));
   const last = r.path[r.path.length - 1];
   const nodesH = r.map.map(n => {
-    const id = n.f + "-" + n.l, c = canSet.has(id), d = inPath(n.f, n.l), cur = last && last.f === n.f && (last.l === n.l || n.f === 13);
-    return `<button class="node ${n.t === "boss" ? "boss" : ""} ${c ? "can" : d ? "done" : "lock"} ${cur ? "cur" : ""}" style="left:${n.f === 13 ? 50 : X[n.l]}%;top:${y(n.f)}px" data-f="${n.f}" data-l="${n.l}" ${c ? "" : "disabled"} aria-label="${n.f}F ${NT[n.t]}">${ART.ICON[n.t]}</button>`;
+    const id = n.f + "-" + n.l, c = canSet.has(id), d = inPath(n.f, n.l), cur = last && last.f === n.f && (last.l === n.l || n.f === FL);
+    return `<button class="node ${n.t === "boss" ? "boss" : ""} ${c ? "can" : d ? "done" : "lock"} ${cur ? "cur" : ""}" style="left:${n.f === FL ? 50 : X[n.l]}%;top:${y(n.f)}px" data-f="${n.f}" data-l="${n.l}" ${c ? "" : "disabled"} aria-label="${n.f}F ${NT[n.t]}">${ART.ICON[n.t]}</button>`;
   }).join("");
-  const fl = Array.from({length:13}, (_, i) => `<span class="flabel" style="top:${y(i + 1) - 9}px">${i + 1}F</span>`).join("");
-  const s = screen("map", `${topBar()}<div class="maphd"><p class="maphead">${r.path.length ? "選擇下一層要去的地方" : "高塔藍圖：選一條路線開始攀登"}<small class="tgtag">目標 ${TG().n}</small></p>${fxOn() && FXENV.d3 ? `<button class="btn sm" data-m3>3D 高塔</button>` : ""}</div>
+  const fl = Array.from({length:FL}, (_, i) => `<span class="flabel" style="top:${y(i + 1) - 9}px">${i + 1}F</span>`).join("");
+  const s = screen("map", `${topBar()}<div class="maphd"><p class="maphead">${r.path.length ? "選擇下一層要去的地方" : "高塔藍圖：選一條路線開始攀登"}<small class="tgtag">第${["一", "二", "三"][actOf() - 1]}章・${esc(D.ACTS[actOf() - 1].n)}</small><small class="tgtag">目標 ${TG().n}${ascN() ? `・挑戰 ${ascN()}` : ""}</small></p>${fxOn() && FXENV.d3 ? `<button class="btn sm" data-m3>3D 高塔</button>` : ""}</div>
    <div class="mapwrap"><div class="mapin" style="height:${h}px"><div class="shaft"></div><svg class="lines" viewBox="0 0 100 ${h}" preserveAspectRatio="none">${lines}</svg>${fl}${nodesH}</div></div>
    <div class="legend">${["battle", "elite", "rest", "shop", "event", "chest"].map(t => `<span>${ART.ICON[t]}${NT[t]}</span>`).join("")}</div>`);
   bindTop(s);
@@ -570,9 +633,9 @@ function showMap() {
 /* ---------- 3D 高塔地圖（CSS 3D） ---------- */
 function showMap3D() {
   const r = run(), can = reachable(), canSet = new Set(can.map(n => n.f + "-" + n.l));
-  const inPath = (f, l) => r.path.some(p => p.f === f && (p.l === l || f === 13));
+  const inPath = (f, l) => r.path.some(p => p.f === f && (p.l === l || f === FL));
   const last = r.path[r.path.length - 1], reached = last ? last.f : 0;
-  const s = screen("map", `${topBar()}<div class="maphd"><p class="maphead">${r.path.length ? "選擇下一層要去的地方" : "選一條路線開始攀登"}<small class="tgtag">目標 ${TG().n}</small></p><button class="btn sm" data-m2>平面地圖</button></div>
+  const s = screen("map", `${topBar()}<div class="maphd"><p class="maphead">${r.path.length ? "選擇下一層要去的地方" : "選一條路線開始攀登"}<small class="tgtag">第${["一", "二", "三"][actOf() - 1]}章・${esc(D.ACTS[actOf() - 1].n)}</small><small class="tgtag">目標 ${TG().n}${ascN() ? `・挑戰 ${ascN()}` : ""}</small></p><button class="btn sm" data-m2>平面地圖</button></div>
    <div class="t3wrap" id="t3wrap"><div class="t3bg"></div><div class="t3cam"><div class="t3world" id="t3w"></div></div><div class="t3fog"></div>
     <p class="t3tip">左右拖曳旋轉高塔，上下拖曳看其他樓層</p></div>
    <div class="legend">${["battle", "elite", "rest", "shop", "event", "chest"].map(t => `<span>${ART.ICON[t]}${NT[t]}</span>`).join("")}</div>`);
@@ -580,14 +643,14 @@ function showMap3D() {
   s.querySelector("[data-m2]").onclick = () => { AU.play("click"); S.set.map2d = true; save(); showMap(); };
   const wrap = s.querySelector("#t3wrap"), world = s.querySelector("#t3w");
   const W0 = wrap.clientWidth || 360, R = Math.round(Math.max(110, Math.min(170, W0 * .34))), HF = 118, TOP = 260, N = 20;
-  const LA = [-36, 0, 36], ang = n => n.f === 13 ? 0 : LA[n.l], yOf = f => TOP + (13 - f) * HF, total = TOP + 13 * HF + 70;
+  const LA = [-36, 0, 36], ang = n => n.f === FL ? 0 : LA[n.l], yOf = f => TOP + (FL - f) * HF, total = TOP + FL * HF + 70;
   const faceW = 2 * R * Math.tan(Math.PI / N) + 1.5;
   let h = "";
   for (let i = 0; i < N; i++) {
     const a = i * 360 / N;
     h += `<div class="t3face" data-a="${a}" style="width:${faceW}px;height:${total - TOP + 60}px;top:${TOP - 60}px;margin-left:${-faceW / 2}px;transform:rotateY(${a}deg) translateZ(${R}px)"><i class="lit" style="height:${reached ? (reached * HF + 70 + HF / 2) : 0}px"></i><b class="sh"></b></div>`;
   }
-  for (let f = 1; f <= 13; f++) {
+  for (let f = 1; f <= FL; f++) {
     const lit = f <= reached;
     for (let i = 0; i < N; i += 1) h += `<div class="t3band ${lit ? "on" : ""}" style="width:${faceW}px;margin-left:${-faceW / 2}px;top:${yOf(f) + HF / 2 - 4}px;transform:rotateY(${i * 360 / N}deg) translateZ(${R + 2}px)"></div>`;
     [-72, 72, 180].forEach(a => { h += `<div class="t3lab ${lit ? "on" : ""}" style="top:${yOf(f) - 10}px;transform:rotateY(${a}deg) translateZ(${R + 3}px)">${f}F</div>`; });
@@ -601,7 +664,7 @@ function showMap3D() {
     h += `<div class="t3edge ${on ? "on" : nx ? "nx" : ""}" style="width:${len}px;top:${(yOf(n.f) + yOf(f2)) / 2}px;margin-left:${-len / 2}px;transform:rotateY(${am}deg) translateZ(${R + 5}px) rotateZ(${rot}deg)"></div>`;
   }));
   r.map.forEach(n => {
-    const id = n.f + "-" + n.l, c = canSet.has(id), d = inPath(n.f, n.l), cur = last && last.f === n.f && (last.l === n.l || n.f === 13);
+    const id = n.f + "-" + n.l, c = canSet.has(id), d = inPath(n.f, n.l), cur = last && last.f === n.f && (last.l === n.l || n.f === FL);
     h += `<button class="node3 ${n.t === "boss" ? "boss" : ""} ${c ? "can" : d ? "done" : "lock"} ${cur ? "cur" : ""}" style="top:${yOf(n.f)}px;transform:rotateY(${ang(n)}deg) translateZ(${R + 8}px)" data-f="${n.f}" data-l="${n.l}" ${c ? "" : "disabled"} aria-label="${n.f}F ${NT[n.t]}">${ART.ICON[n.t]}</button>`;
   });
   world.innerHTML = h;
@@ -638,7 +701,7 @@ function enterNode(f, l) {
 function finishNode() {
   const r = run();
   if (r.cur) { r.path.push(r.cur); r.cur = null; }
-  S.stats.best = Math.max(S.stats.best, r.floor);
+  S.stats.best = Math.max(S.stats.best, gFloor());
   save();
 }
 
@@ -647,15 +710,15 @@ let B = null;
 function startBattle(kind) {
   const r = run();
   const tut = kind === "tut";
-  const key = tut ? "sticky" : kind === "boss" ? "boss" : kind === "elite" ? pick(D.ELITES) : pick(D.NORMALS);
-  const E = D.ENEMIES[key], hp = tut ? 20 : Math.round((E.boss ? E.hp : E.hp * (E.elite ? 1 + (r.floor - 1) * .04 : .85 + (r.floor - 1) * .06)) * TG().hp);
+  const A = D.ACTS[actOf() - 1], key = tut ? "sticky" : kind === "boss" ? A.boss : kind === "elite" ? pick(A.elites) : pick(A.normals);
+  const sf = sFloor(), an = ascN(), E = D.ENEMIES[key], hp = tut ? 20 : Math.round((E.boss ? E.hp : E.hp * (E.elite ? 1 + (sf - 1) * .04 : .85 + (sf - 1) * .06)) * TG().hp * (E.elite && an >= 1 ? 1.15 : 1) * (E.boss && an >= 3 ? 1.15 : 1));
   const deck = r.deck.map(c => ({k:c.k, up:c.up, id:uidN++}));
   B = {kind, key, tut, step:0, e:{hp, max:hp, blk:0, str:0, weak:0, vuln:0, mi:0, last:-1, phase:0}, p:{blk:0, weak:0, vuln:0, focus:0, thorns:0},
-       en:3, draw:tut ? deck.slice().reverse() : shuffle(deck), hand:[], disc:[], exh:[], turn:0, combo:0, best:0, asked:0, right:0, missed:0, missIds:[], busy:false, intent:null};
+       en:3, draw:tut ? deck.slice().reverse() : shuffle(deck), hand:[], disc:[], exh:[], turn:0, combo:0, best:0, asked:0, right:0, missed:0, missIds:[], busy:false, intent:null, lplayed:0, nextEn:0, guardUsed:false, firstOk:false, flashUsed:false, hlUsed:false};
   const s = screen("battle", `${topBar()}
    <div class="stage" id="stage"><div class="bgart"><img src="img/battle-hall.jpg" alt="" decoding="async"></div>${fxOn() ? `<div class="fog3" aria-hidden="true"><i></i><i></i></div>` : motes(16)}
     <div class="intent" id="intent" data-tip="意圖"></div>
-    <div class="foe${FOEIMG[E.art] ? " big" : ""}" id="foe" style="--aura:${AURA[E.art] || "#ff7a3d"}"><div class="spr"><img src="img/${FOEIMG[E.art] || `foe-${E.art}.webp`}" alt="${esc(E.n)}"></div><div class="wash"></div></div>
+    <div class="foe${FOEIMG[E.art] ? " big" : E.big ? " huge" : ""}" id="foe" style="--aura:${AURA[E.art] || "#ff7a3d"}"><div class="spr"><img src="img/${foeImg(E)}" alt="${esc(E.n)}"></div><div class="wash"></div></div>
     ${fxOn() ? `<div class="nearart" aria-hidden="true"><img src="img/battle-hall-near.webp" alt="" decoding="async"></div><canvas class="embers" aria-hidden="true"></canvas>` : ""}
     <div class="foeinfo"><span class="nm">${esc(E.n)}</span><div class="bar" id="ebar"><b></b><span></span></div><span class="st" id="est"></span></div>
    </div>
@@ -718,7 +781,7 @@ async function bossIntro(st, E) {
   if (!st || !B) return;
   const full = fxOn(); B.busy = true; updB(); AU.duck(true);
   const ov = document.createElement("div"); ov.className = "bintro" + (full ? " full" : "");
-  ov.innerHTML = `<div class="bt"><small>13F・最終樓層</small><b>${esc(E.n)}</b><i>時間到了，交出你的答案。</i></div><span class="skip">點一下跳過</span>`;
+  ov.innerHTML = `<div class="bt"><small>第${["一", "二", "三"][actOf() - 1]}章頭目${actOf() === ACTN ? "・最終樓層" : ""}</small><b>${esc(E.n)}</b><i>時間到了，交出你的答案。</i></div><span class="skip">點一下跳過</span>`;
   st.appendChild(ov); if (full) st.classList.add("bin");
   let done = false; const fin = () => { if (done) return; done = true; ov.classList.add("out"); st.classList.remove("bin"); setTimeout(() => ov.remove(), 450); AU.duck(false); if (B) { B.busy = false; updB(); } };
   ov.onclick = fin;
@@ -747,10 +810,12 @@ function draw(n) {
   if (n) AU.play("draw");
 }
 function startTurn() {
-  B.turn++; B.p.blk = 0; B.p.thorns = 0;
+  B.turn++; B.p.blk = 0; B.p.thorns = 0; B.guardUsed = false; B.firstOk = false; B.turnRes = null;
   if (B.turn === 1 && has("badge")) B.p.blk = 6;
-  B.en = 3 + (B.turn === 1 && has("espresso") ? 1 : 0);
-  draw(5); B.busy = false; updB();
+  if (B.turn === 1 && has("cardcase")) B.p.focus += 1;
+  if (B.p.mblk) B.p.blk += B.p.mblk;
+  B.en = 3 + (B.turn === 1 && has("espresso") ? 1 : 0) + B.nextEn; B.nextEn = 0;
+  draw(5 + (B.p.xdraw || 0) + (B.turn === 1 && has("bookmark") ? 2 : 0)); B.busy = false; updB();
 }
 function chips(o, me) {
   const a = [];
@@ -820,7 +885,7 @@ function fxAt(el, text, color) {
   app.appendChild(d); setTimeout(() => d.remove(), 1000);
 }
 function pickIntent() {
-  const E = D.ENEMIES[B.key], f = run().floor; let mv;
+  const E = D.ENEMIES[B.key], f = sFloor(); let mv;
   if (B.tut) { mv = [{a:7}, {a:5, b:4}, {a:8}][B.e.mi % 3]; B.e.mi++; B.intent = Object.assign({x:1}, mv); return; }
   if (E.boss) {
     if (!B.e.phase && B.e.hp <= B.e.max / 2) { B.e.phase = 1; mv = {s:4, b:15, l:"最後通牒"}; }
@@ -829,7 +894,7 @@ function pickIntent() {
     let i = rand(E.moves.length); if (i === B.e.last) i = (i + 1 + rand(E.moves.length - 1)) % E.moves.length;
     B.e.last = i; mv = E.moves[i];
   }
-  mv = Object.assign({}, mv); if (mv.a && !E.boss) mv.a = Math.round(mv.a * (1 + (f - 1) * .035)); if (mv.a) mv.a = Math.round(mv.a * TG().dmg); mv.x = mv.x || 1;
+  mv = Object.assign({}, mv); if (mv.a && !E.boss) mv.a = Math.round(mv.a * (1 + (f - 1) * .035)); if (mv.a) mv.a = Math.round(mv.a * TG().dmg * (!E.boss && !E.elite && ascN() >= 2 ? 1.1 : 1)); mv.x = mv.x || 1;
   B.intent = mv;
 }
 async function playCard(i) {
@@ -839,8 +904,15 @@ async function playCard(i) {
   if (B.tut) { const w = TUT[B.step] && TUT[B.step].wait; if (w === "play-v" && C.t !== "v") return toast("先出紅色的「字詞斬」"); if (w === "play-g" && C.t !== "g") return toast("先出藍色的「文法盾」"); if (w && !w.startsWith("play") && w !== "end") return; }
   B.busy = true; AU.play("click"); coachHide();
   const handEl = document.querySelectorAll("#hand .card")[i], rect0 = handEl ? handEl.getBoundingClientRect() : null;
-  const q = pickQ(C.t);
-  const res = await ask(q, {title:`${C.n}${c.up ? "+" : ""}`, color:C.t, cancel:true});
+  const qm = B.tut ? "every" : S.set.quiz || "every";
+  let res;
+  if (qm === "power" && C.r === 0) { res = {ok:true, free:true}; toast("基本牌直接出（設定：基本牌免答）", 1200); }
+  else if (qm === "turn" && B.turnRes) { res = Object.assign({}, B.turnRes, {reuse:true}); }
+  else {
+    const q = pickQ(C.t);
+    res = await ask(q, {title:`${C.n}${c.up ? "+" : ""}`, color:C.t, cancel:true});
+    if (qm === "turn" && !res.cancel) { B.turnRes = {ok:res.ok, fast:res.fast}; toast(res.ok ? "這回合答對：接下來出的牌效果全開" : "這回合答錯：接下來出的牌效果打折", 1800); }
+  }
   if (!B) return;
   if (res.cancel) { B.busy = false; updB(); if (B.tut) coach(); return; }
   B.en -= C.c; B.hand.splice(i, 1);
@@ -856,6 +928,7 @@ async function playCard(i) {
   }
   const E = eff(c);
   (E.exhaust || E.power ? B.exh : B.disc).push(c);
+  if (E.exhaust && B.p.recycle) B.p.blk += B.p.recycle;
   await resolve(c, res);
   if (!B) return;
   if (B.e.hp <= 0) return win();
@@ -865,24 +938,44 @@ async function playCard(i) {
 async function resolve(c, res) {
   const C = D.CARDS[c.k], E = eff(c), t = C.t, foe = document.getElementById("foe"), me = document.querySelector(".me .ava");
   let m;
-  if (res.ok) { B.combo++; B.best = Math.max(B.best, B.combo); m = 1 + (res.fast ? .25 : 0) + (B.combo >= 6 ? .4 : B.combo >= 3 ? .2 : 0); }
-  else { B.combo = 0; m = has("sticky") ? .7 : .4; }
+  if (res.free || res.reuse) {
+    m = res.ok ? 1 + (res.fast ? .25 : 0) + (B.combo >= 6 ? .4 : B.combo >= 3 ? .2 : 0) : has("sticky") ? .7 : .4;
+  } else if (res.ok) {
+    B.combo++; B.best = Math.max(B.best, B.combo); m = 1 + (res.fast ? .25 : 0) + (B.combo >= 6 ? .4 : B.combo >= 3 ? .2 : 0);
+    if (!B.firstOk) { B.firstOk = true; if (has("minutes")) { B.p.blk += 3; fxAt(me, "+3 格擋", "#7cc8ff"); } }
+    if (B.combo >= 3 && has("highlighter") && !B.hlUsed) { B.hlUsed = true; B.en += 1; toast("螢光筆：能量 +1"); }
+  } else {
+    if (B.p.guard && !B.guardUsed && B.combo) { B.guardUsed = true; toast("心流狀態：連擊沒有中斷"); }
+    else if (has("flashcard") && !B.flashUsed && B.combo) { B.flashUsed = true; toast("雙語字卡：連擊沒有中斷"); }
+    else B.combo = 0;
+    m = has("sticky") ? .7 : .4;
+  }
   if (t === "l" && has("phones")) m += .25;
   const sc = x => Math.max(1, Math.round(x * m)), st = x => res.ok ? x : Math.floor(x * m);
   updB();
-  if (E.blk) { const b = sc(E.blk) + (t === "g" && has("redpen") ? 2 : 0); B.p.blk += b; fxAt(me, `+${b} 格擋`, "#7cc8ff"); AU.play("block"); }
+  if (E.blk || E.comboBlk) { const b = sc((E.blk || 0) + (E.comboBlk || 0) * B.combo) + (t === "g" && has("redpen") ? 2 : 0); B.p.blk += b; fxAt(me, `+${b} 格擋`, "#7cc8ff"); AU.play("block"); }
+  if (E.dblBlk && B.p.blk) { const add = res.ok ? B.p.blk : Math.floor(B.p.blk * .4); B.p.blk += add; fxAt(me, `格擋 +${add}`, "#7cc8ff"); AU.play("block"); }
+  ["guard", "recycle", "mblk", "xdraw", "vboost", "lboost"].forEach(k => { if (E[k]) { const v = st(E[k]); if (v) { B.p[k] = (B.p[k] || 0) + v; fxAt(me, "能力發動", "#c9a8ff"); AU.play("buff"); } } });
+  if (E.nextEn && res.ok) B.nextEn += E.nextEn;
   if (E.heal) { const hv = sc(E.heal), r = run(); r.hp = Math.min(r.max, r.hp + hv); fxAt(me, `+${hv}`, "#2fd18b"); AU.play("heal"); }
   if (E.focus) { const v = st(E.focus); if (v) { B.p.focus += v; fxAt(me, `專注 +${v}`, "#c9a8ff"); AU.play("buff"); } }
   if (E.thorns) { const v = st(E.thorns); if (v) B.p.thorns += v; }
   if (E.en && res.ok) { B.en += E.en; fxAt(document.getElementById("en"), `+${E.en}`, "#fff"); }
   if (E.vuln) { const v = st(E.vuln); if (v) { B.e.vuln += v; fxAt(foe, `易傷 ${v}`, "#ff9a3c"); } }
   if (E.weak) { const v = st(E.weak); if (v) { B.e.weak += v; fxAt(foe, `虛弱 ${v}`, "#8fd14f"); } }
+  if (E.exAll) {
+    const n = B.hand.length; B.exh.push(...B.hand); B.hand = []; if (B.p.recycle) B.p.blk += B.p.recycle * n;
+    if (n) { await sleep(120); hitFoe(sc(E.exAll) * n + B.p.focus); }
+  }
+  if (E.blkDmg && B.p.blk) hitFoe(B.p.blk);
   if (E.dmg) {
-    let per = sc(E.dmg) + (t === "v" && has("dict") ? 2 : 0) + B.p.focus;
+    let per = sc(E.dmg + (E.comboDmg || 0) * B.combo + (E.lcount || 0) * B.lplayed) + (t === "v" && has("dict") ? 2 : 0) + B.p.focus + (t === "v" ? B.p.vboost || 0 : 0) + (t === "l" ? B.p.lboost || 0 : 0);
     if (E.comboX && res.ok && B.combo >= 3) per *= E.comboX;
     for (let h = 0; h < (E.hits || 1); h++) { if (h) await sleep(220); hitFoe(per); if (B.e.hp <= 0) break; }
   }
   if (E.draw) { let n = res.ok ? E.draw : Math.max(0, E.draw - 1); if (t === "r" && has("lamp")) n++; draw(n); }
+  if (E.comboDraw && B.combo >= 3) draw(E.comboDraw);
+  if (t === "l") B.lplayed++;
   if (res.ok && has("notebook") && B.combo > 0 && B.combo % 4 === 0) { draw(1); toast("單字筆記本：多抽 1 張"); }
   updB();
   await sleep(250);
@@ -938,20 +1031,36 @@ async function win() {
   r.kills++;
   const sum = {asked:B.asked, right:B.right, best:B.best, missed:B.missed, ids:B.missIds.slice(0, 6)};
   if (B.tut) return endTutorial(true);
-  if (B.kind === "boss") { B = null; return runWin(sum); }
+  if (B.kind === "boss") {
+    if (actOf() >= ACTN) { B = null; return runWin(sum); }
+    const coinsB = 60 + rand(20); r.coins += coinsB;
+    r.pending = {type:"reward", coins:coinsB, cards:rollCards(3 + (has("planner") ? 1 : 0), true, true), relic:rollRelic(), pot:null, sum, elite:true, actClear:actOf()};
+    if (r.pending.relic) gainRelic(r.pending.relic);
+    B = null; finishNode(); save(); return showReward(r.pending);
+  }
   const coins = (B.kind === "elite" ? 30 + rand(12) : 12 + rand(9)) + (has("pen") ? 15 : 0);
   r.coins += coins;
   const pot = r.pots.length < 2 && Math.random() < (B.kind === "elite" ? .6 : .35) ? pick(Object.keys(D.POTIONS)) : null;
   if (pot) r.pots.push(pot);
-  r.pending = {type:"reward", coins, cards:rollCards(3, B.kind === "elite"), relic:B.kind === "elite" ? rollRelic() : null, pot, sum, elite:B.kind === "elite"};
+  r.pending = {type:"reward", coins, cards:rollCards(3 + (has("planner") ? 1 : 0), B.kind === "elite"), relic:B.kind === "elite" ? rollRelic() : null, pot, sum, elite:B.kind === "elite"};
   if (r.pending.relic) gainRelic(r.pending.relic);
   B = null; finishNode(); save();
   showReward(r.pending);
 }
+function nextAct() {
+  const r = run(); r.act = actOf() + 1; r.floor = 0; r.path = []; r.cur = null; r.map = genMap();
+  const heal = Math.round((r.max - r.hp) * .6); r.hp += heal;
+  if (has("piggy")) r.coins += 60;
+  save();
+  const s = screen("actin", `<div class="center scroll"><span class="tag">第${["一", "二", "三"][r.act - 1]}章</span><p class="h1" style="font-size:46px">${esc(D.ACTS[r.act - 1].n)}</p>
+   <p class="sub" style="color:#d9ccb2;max-width:440px">你在樓梯間喘口氣，回復了 ${heal} 生命${has("piggy") ? "，存錢筒裡多了 60 金幣" : ""}。這一章的敵人更強，題目也會再難一點。</p>
+   <button class="btn pri" data-go>${BI.sword}繼續往上爬</button></div>`);
+  s.querySelector("[data-go]").onclick = () => { AU.play("click"); showMap(); };
+}
 function sumLine(s) { return s.asked ? `這場答了 ${s.asked} 題，答對 ${s.right} 題，最高連擊 ${s.best}。${s.missed ? `答錯的 ${s.missed} 題已收進錯題本。` : "全部答對，太強了。"}` : ""; }
 function showReward(p) {
   const r = run();
-  const s = screen("reward", `${topBar()}<div class="center scroll"><p class="h2">${p.elite ? "擊敗菁英！" : "戰鬥勝利！"}</p>
+  const s = screen("reward", `${topBar()}<div class="center scroll">${p.actClear ? `<span class="tag">第${["一", "二", "三"][p.actClear - 1]}章完成</span>` : ""}<p class="h2">${p.actClear ? "擊敗頭目！" : p.elite ? "擊敗菁英！" : "戰鬥勝利！"}</p>
     <p class="sub" style="color:#d9ccb2;max-width:460px">${esc(sumLine(p.sum))}</p>
     ${p.sum.ids && p.sum.ids.length ? `<div class="learn"><b>這場答錯的，記一下：</b>${p.sum.ids.map(id => qById(id)).filter(Boolean).map(q => `<div>${esc(shortQ(q))}</div>`).join("")}</div>` : ""}
     <p style="font:600 18px var(--disp)">${ICONS.coin.replace('width="16" height="16"', 'width="20" height="20" style="display:inline;vertical-align:-4px"')} 獲得 ${p.coins} 金幣</p>
@@ -961,7 +1070,7 @@ function showReward(p) {
     <div class="rw">${p.cards.map((k, i) => cardHTML({k, up:0}, i)).join("")}</div>
     <button class="btn ghost" data-skip>跳過，不拿卡</button></div>`);
   bindTop(s);
-  const done = () => { r.pending = null; save(); showMap(); };
+  const done = () => { const ac = p.actClear; r.pending = null; if (ac) return nextAct(); save(); showMap(); };
   s.querySelectorAll(".rw .card").forEach(b => b.onclick = () => { AU.play("coin"); r.deck.push({k:p.cards[+b.dataset.i], up:0}); toast(`加入「${D.CARDS[p.cards[+b.dataset.i]].n}」`); done(); });
   s.querySelector("[data-skip]").onclick = () => { AU.play("click"); done(); };
 }
@@ -974,10 +1083,10 @@ function learnBox(r) {
 function lose() {
   AU.play("lose");
   if (B && B.tut) return endTutorial(false);
-  const r = run(), f = r.floor, acc = r.asked ? Math.round(r.right / r.asked * 100) : 0;
-  S.stats.runs++; S.stats.best = Math.max(S.stats.best, f); S.run = null; save(); B = null;
+  const r = run(), f = floorTxt(r), acc = r.asked ? Math.round(r.right / r.asked * 100) : 0;
+  S.stats.runs++; S.stats.best = Math.max(S.stats.best, gFloor()); S.run = null; save(); B = null;
   setTimeout(() => {
-    const s = screen("over", `<div class="center scroll"><p class="h1" style="font-size:44px">你在 ${f}F 倒下了</p>
+    const s = screen("over", `<div class="center scroll"><p class="h1" style="font-size:40px">你在${f}倒下了</p>
      <p style="max-width:440px;color:#d9ccb2">答對率 ${acc}%，打倒 ${r.kills} 個敵人。錯題本和紀錄都會保留，複習一下再出發會更強。</p>${learnBox(r)}
      <div class="choice"><button class="btn pri" data-again>再挑戰一次</button><button class="btn" data-rec>看錯題本</button><button class="btn ghost" data-home>回標題畫面</button></div></div>`);
     s.querySelector("[data-again]").onclick = () => { AU.play("click"); newRun(); };
@@ -987,9 +1096,11 @@ function lose() {
 }
 function runWin(sum) {
   const r = run(), acc = r.asked ? Math.round(r.right / r.asked * 100) : 0;
-  S.stats.runs++; S.stats.wins++; S.stats.best = 13; S.run = null; save();
-  const s = screen("won", `<div class="center scroll"><span class="tag">13F 頂樓</span><p class="h1">截止日君王被打倒了！</p>
-    <p style="max-width:460px;color:#d9ccb2">你爬完了整座語擊高塔，答對率 ${acc}%。</p>${learnBox(r)}
+  const ti = r.target != null ? r.target : tIdx(), an = r.asc || 0; S.asc = S.asc || {};
+  const unlocked = an < ASC.length - 1 && (S.asc[ti] || 0) <= an; if (unlocked) S.asc[ti] = an + 1;
+  S.stats.runs++; S.stats.wins++; S.stats.best = ACTN * FL; S.run = null; save();
+  const s = screen("won", `<div class="center scroll"><span class="tag">第三章・頂樓</span><p class="h1">截止日君王被打倒了！</p>
+    <p style="max-width:460px;color:#d9ccb2">你爬完了整座語擊高塔（${esc(TARGETS[ti].n)}目標${an ? `・挑戰 ${an}` : ""}），答對率 ${acc}%。${unlocked ? `<br><b>解鎖挑戰 ${an + 1}：${esc(ASC[an + 1])}</b>` : ""}</p>${learnBox(r)}
     <div class="choice"><button class="btn pri" data-again>再爬一次（題目會換）</button><button class="btn" data-rec>看學習紀錄</button><button class="btn ghost" data-home>回標題畫面</button></div></div>`);
   s.querySelector("[data-again]").onclick = () => { AU.play("click"); newRun(); };
   s.querySelector("[data-rec]").onclick = () => { AU.play("click"); showRecords(); };
@@ -1036,7 +1147,7 @@ function showBless(p) {
   s.querySelectorAll(".relicbig").forEach(b => b.onclick = () => { AU.play("coin"); gainRelic(b.dataset.k); r.pending = null; save(); showMap(); });
 }
 function showRest() {
-  const r = run(), healV = Math.round(r.max * (has("pillow") ? .45 : .3)), canUp = r.deck.some(c => !c.up), nm = Object.keys(S.mist).length;
+  const r = run(), healV = Math.round(r.max * ((has("pillow") ? .45 : .3) - (ascN() >= 4 ? .1 : 0))), canUp = r.deck.some(c => !c.up), nm = Object.keys(S.mist).length;
   const s = screen("rest", `${topBar()}<div class="center scroll"><span class="vignette">${ART.ICON.rest}</span><p class="h2">員工休息室</p>
    <p class="sub" style="color:#d9ccb2">咖啡機在冒煙。選一件事做：</p>
    <div class="choice">
@@ -1046,7 +1157,7 @@ function showRest() {
    </div></div>`);
   bindTop(s);
   const leave = () => { finishNode(); showMap(); };
-  s.querySelector('[data-a="heal"]').onclick = () => { AU.play("heal"); r.hp = Math.min(r.max, r.hp + healV); toast(`回復 ${healV} 生命`); leave(); };
+  s.querySelector('[data-a="heal"]').onclick = () => { AU.play("heal"); if (has("chair")) { r.max += 4; r.hp += 4; } r.hp = Math.min(r.max, r.hp + healV); toast(`回復 ${healV} 生命${has("chair") ? "，最大生命 +4" : ""}`); leave(); };
   s.querySelector('[data-a="up"]').onclick = () => { AU.play("click"); showDeck(r.deck, "選一張卡升級", i => { r.deck[i].up = 1; AU.play("buff"); toast(`「${D.CARDS[r.deck[i].k].n}」升級了`); leave(); }, c => !c.up); };
   s.querySelector('[data-a="rev"]').onclick = async () => {
     AU.play("click");
@@ -1155,6 +1266,9 @@ function showRecords(tab = "全部") {
     <p style="margin:4px 0">連續練習 <b>${streak()}</b> 天・已練熟 <b>${S.learned}</b> 題錯題・目前題目難度：<b>${levelName()}</b></p>
     ${(() => { const e = scoreEst(); return `<p style="margin:10px 0 4px">估計多益程度：<b>${esc(e.txt)}</b></p>${e.rows.length ? `<div class="lvrows">${e.rows.map(([lv, o, t]) => `<span class="${lv === 7 ? "nat" : ""}">${lv === 7 ? "母語級" : `第 ${lv} 級（${LVBAND[lv].replace("約 ", "")}）`}：${o}/${t}</span>`).join("")}</div>` : ""}<p class="note">依你在各難度答對的比例粗估：某一級答對 70% 以上（至少 6 題）就算達到那一級。只是練習參考，不等於正式成績。</p>`; })()}
     <p class="note">哪條最短就是最弱的一塊。研究顯示「隔一段時間再回想」比一直重看更記得住，所以每天回來打一場、清一下該複習的錯題最有效。</p>
+    ${(() => { const wk = weakTags().slice(0, 4); return `<p style="margin:14px 0 6px;font:600 17px var(--disp)">弱點分析</p>${wk.length ? `<div class="weak">${wk.map(x => `<div class="sbar"><b>${esc(x.t)}</b><div class="bar"><b style="width:${Math.round(x.acc * 100)}%;background:${x.acc < .6 ? "#c2484f" : x.acc < .8 ? "#d9a54a" : "#4caf7a"}"></b></div><button class="btn sm" data-wk="${esc(x.t)}">練 10 題</button></div>`).join("")}</div><p class="note">依你所有答過的題目，按題型和文法點統計答對率，最弱的排最前面（每項至少答 3 題才列入）。</p>` : `<p class="note">每一類至少答 3 題後，這裡會列出你最弱的題型和文法點。</p>`}`; })()}
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 6px"><span style="font:600 17px var(--disp);flex:1">模擬考（30 題，聽力加閱讀）</span><button class="btn pri sm" data-mock>開始模擬考</button></div>
+    ${(S.mocks || []).length ? `<div class="lvrows">${S.mocks.slice(-5).reverse().map(m => `<span>${esc(m.d)}・${esc(m.tg)}・${m.tot ? `粗估 ${m.tot} 分` : "未完成"}・答對 ${m.acc}%</span>`).join("")}</div>` : `<p class="note">照多益的題型比例出題，做完估聽力、閱讀和總分，也會列出這次最弱的地方。</p>`}
     <p style="margin:14px 0 6px;font:600 17px var(--disp)">快速練習（10 題，不用打怪）</p>
     <div class="tabs">${[["v", "練單字"], ["g", "練文法"], ["l", "練聽力"], ["r", "練閱讀"]].map(x => `<button data-pr="${x[0]}">${x[1]}</button>`).join("")}</div>
    </div>
@@ -1183,11 +1297,69 @@ function showRecords(tab = "全部") {
     for (const q of qs) { const res = await ask(q, {title:"錯題特訓", okLabel:"下一題", badLabel:"下一題", auto:false}); if (res.ok) got++; }
     toast(`特訓結束：${qs.length} 題答對 ${got} 題`, 2600); showRecords(tab);
   };
+  const mk = s.querySelector("[data-mock]"); if (mk) mk.onclick = () => { AU.play("click"); mockExam(); };
+  s.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { AU.play("click"); drillTag(b.dataset.wk); });
   s.querySelectorAll("[data-pr]").forEach(b => b.onclick = async () => {
     AU.play("click"); let got = 0;
     for (let i = 0; i < 10; i++) { const res = await ask(pickQ(b.dataset.pr), {title:`快速練習 ${i + 1}/10`, okLabel:"下一題", badLabel:"下一題", auto:false}); if (res.ok) got++; }
     toast(`練習結束：10 題答對 ${got} 題`, 2600); showRecords(tab);
   });
+}
+
+/* ---------- 模擬考 ---------- */
+const MOCKSET = [["p1", 2, "聽力"], ["p2", 6, "聽力"], ["p3", 7, "聽力"], ["v", 4, "閱讀"], ["g", 5, "閱讀"], ["r", 6, "閱讀"]];
+const LVV = {1:350, 2:500, 3:625, 4:740, 5:840, 6:945, 7:990};
+function mockPick() {
+  const c = TG().lv, out = [];
+  MOCKSET.forEach(([k, n]) => {
+    let pool = D.Q.filter(q => q.k === k && !out.includes(q));
+    for (let i = 0; i < n && pool.length; i++) {
+      const q = wpickBy(pool, q => Math.exp(-((q.lv - c) ** 2) / 1.3) * (S.recent.includes(q.id) ? .2 : 1));
+      out.push(q); pool = pool.filter(x => x !== q);
+    }
+  });
+  return out;
+}
+async function mockExam() {
+  const qs = mockPick(), res = [], t0 = Date.now();
+  for (let i = 0; i < qs.length; i++) {
+    const r = await ask(qs[i], {title:`模擬考 ${i + 1}/${qs.length}`, okLabel:"下一題", badLabel:"下一題", auto:false, cancel:true});
+    if (r.cancel) break;
+    res.push({q:qs[i], ok:r.ok});
+  }
+  if (!res.length) return showRecords();
+  const sec = {聽力:[0, 0], 閱讀:[0, 0]}, byK = {}, tags = {};
+  res.forEach(({q, ok}) => { const s = ["p1", "p2", "p3"].includes(q.k) ? "聽力" : "閱讀"; sec[s][1]++; if (ok) sec[s][0]++;
+    byK[q.k] = byK[q.k] || [0, 0]; byK[q.k][1]++; if (ok) byK[q.k][0]++; const tg = qTag(q); tags[tg] = tags[tg] || [0, 0]; tags[tg][1]++; if (ok) tags[tg][0]++; });
+  const avgLv = res.reduce((a, x) => a + x.q.lv, 0) / res.length, lo = Math.floor(avgLv), hi = Math.min(7, lo + 1), base = LVV[lo] + (LVV[hi] - LVV[lo]) * (avgLv - lo);
+  const nxt = LVV[Math.min(7, Math.round(avgLv) + 1)], top = Math.max(base, nxt);
+  const part = s => { const [o, n] = sec[s]; if (!n) return null; const a = o / n;
+    const v = a >= .7 ? base + (a - .7) / .3 * (top - base) : base * Math.pow(a / .7, 1.25);
+    return Math.max(5, Math.min(495, Math.round(v / 2 / 5) * 5)); };
+  const L = part("聽力"), R = part("閱讀"), tot = (L || 0) + (R || 0), full = L != null && R != null;
+  const acc = Math.round(res.filter(x => x.ok).length / res.length * 100), mins = Math.max(1, Math.round((Date.now() - t0) / 60000));
+  S.mocks = (S.mocks || []).concat([{d:today(), tot:full ? tot : null, acc, n:res.length, tg:TG().n}]).slice(-10); save();
+  const miss = res.filter(x => !x.ok).map(x => x.q), wk = Object.entries(tags).map(([t, x]) => ({t, acc:x[0] / x[1], n:x[1]})).filter(x => x.acc < 1).sort((a, b) => a.acc - b.acc).slice(0, 3);
+  modal(`<p class="h2" style="font-size:26px">模擬考成績</p>
+   <p style="margin:8px 0">${res.length} 題答對 ${res.filter(x => x.ok).length} 題（${acc}%），花了約 ${mins} 分鐘。</p>
+   ${full ? `<div class="mockscore"><div><small>聽力</small><b>${L}</b></div><div><small>閱讀</small><b>${R}</b></div><div class="tot"><small>粗估總分</small><b>${tot}</b></div></div>` : `<p class="note">要把聽力和閱讀都做完，才會估總分。</p>`}
+   <p class="note">依題目難度和答對率粗估，只供練習參考，不等於正式成績。題目以你的目標（${esc(TG().n)}）為中心出題。</p>
+   <p style="margin:12px 0 4px"><b>各題型</b></p>
+   <div class="lvrows">${Object.entries(byK).map(([k, x]) => `<span>${esc(KL[k])}：${x[0]}/${x[1]}</span>`).join("")}</div>
+   ${wk.length ? `<p style="margin:12px 0 4px"><b>這次最需要加強</b></p><div class="lvrows">${wk.map(x => `<span class="nat">${esc(x.t)}：答對 ${Math.round(x.acc * 100)}%</span>`).join("")}</div>` : ""}
+   ${miss.length ? `<p style="margin:12px 0 4px"><b>答錯的題目（已收進錯題本）</b></p>${miss.slice(0, 8).map(q => `<div class="note">・${esc(shortQ(q))}</div>`).join("")}` : `<p>全部答對，可以把目標分數往上調了。</p>`}
+   <div style="text-align:right;margin-top:12px"><button class="btn pri" data-close>回學習紀錄</button></div>`, (ov, close) => {
+    ov.querySelector("[data-close]").onclick = () => { close(); showRecords(); };
+  });
+}
+async function drillTag(tag) {
+  const pool = D.Q.filter(q => qTag(q) === tag); let got = 0, n = 0;
+  for (let i = 0; i < 10 && pool.length; i++) {
+    const c = TG().lv, q = wpickBy(pool, q => Math.exp(-((q.lv - c) ** 2) / 1.5) * (S.recent.includes(q.id) ? .1 : 1)); S.recent.push(q.id);
+    const res = await ask(q, {title:`弱點練習：${tag} ${i + 1}/10`, okLabel:"下一題", badLabel:"下一題", auto:false, cancel:true});
+    if (res.cancel) break; n++; if (res.ok) got++;
+  }
+  toast(`弱點練習結束：${n} 題答對 ${got} 題`, 2600); showRecords();
 }
 
 /* ---------- 設定 ---------- */
@@ -1197,13 +1369,15 @@ function showSettings() {
    <div class="setrow"><span>英文語速</span>${seg("rate", [[.8, "慢"], [.95, "標準"], [1.1, "快"]])}</div>
    <div class="setrow"><span>Part 2 選項<br><small class="note">實戰模式和真的考試一樣只用聽的</small></span>${seg("exam", [[false, "顯示文字"], [true, "實戰"]])}</div>
    <div class="setrow"><span>新手提示<br><small class="note">建議要出哪種牌、把建議的牌框起來</small></span>${seg("hint", [[true, "開"], [false, "關"]])}</div>
+   <div class="setrow"><span>答題節奏<br><small class="note">每張都答練最多；基本牌免答讓起始的字詞斬、文法盾等直接出；每回合一題用第一題的結果決定整回合</small></span>${seg("quiz", [["every", "每張都答"], ["power", "基本牌免答"], ["turn", "每回合一題"]])}</div>
+   <div class="setrow"><span>聽力口音<br><small class="note">混合口音像真正的多益（美、英、澳、加），要看裝置有沒有這些語音</small></span>${seg("accent", [["mix", "混合口音"], ["us", "只用美國"]])}</div>
    <div class="setrow"><span>3D 特效<br><small class="note">自動會在較舊的手機或開了「減少動態效果」時改用精簡版</small></span>${seg("fx", [["auto", "自動"], ["full", "完整"], ["lite", "精簡"]])}</div>
    <div class="setrow"><span>音效</span>${seg("sfx", [[true, "開"], [false, "關"]])}</div>
    <div class="setrow"><span>背景音樂</span>${seg("bgm", [[true, "開"], [false, "關"]])}</div>
    <div class="setrow"><span>測試英文語音${TTS.ok ? "" : "<br><small class='note'>這個瀏覽器不支援，聽力題會改成文字</small>"}</span><button class="btn sm" data-test ${TTS.ok ? "" : "disabled"}>播放</button></div>
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">${run() ? `<button class="btn sm" data-home>回標題（進度會保留）</button><button class="btn sm" data-quit>放棄這次冒險</button>` : ""}<button class="btn sm" data-wipe>清除所有紀錄</button></div>`, (ov, close) => {
     ov.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
-      const k = b.dataset.k, v = b.dataset.v; S.set[k] = k === "rate" ? +v : k === "fx" ? v : v === "true"; save(); AU.play("click");
+      const k = b.dataset.k, v = b.dataset.v; S.set[k] = k === "rate" ? +v : ["fx", "quiz", "accent"].includes(k) ? v : v === "true"; save(); AU.play("click");
       b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
       if (k === "bgm") AU.bgm(S.set.bgm); if (k === "fx") fxCls();
     });
@@ -1280,7 +1454,7 @@ function skinStyle() {
   const st = document.createElement("style"); st.id = "skin"; st.textContent = css; document.head.appendChild(st);
 }
 const motes = n => `<div class="motes" aria-hidden="true">${Array.from({length:n}, () => `<i style="left:${rand(100)}%;--dx:${rand(80) - 40}px;animation-duration:${6 + rand(7)}s;animation-delay:${-rand(10)}s"></i>`).join("")}</div>`;
-const AURA = {sticky:"#ff7a3d", jam:"#ff3b3b", inbox:"#c2262f", wraith:"#4fd6b8", clock:"#e0bb6c", golem:"#4fd6b8", boss:"#ff4a1f"};
+const AURA = {shredder:"#ff3b3b", phone:"#c2262f", projector:"#ffd28a", stamp:"#c2262f", sticky:"#ff7a3d", jam:"#ff3b3b", inbox:"#c2262f", wraith:"#4fd6b8", clock:"#e0bb6c", golem:"#4fd6b8", boss:"#ff4a1f"};
 function start(d) { if (d && d.v === 1) S = fill(d); if (!document.getElementById("mGold")) document.body.insertAdjacentHTML("afterbegin", ART.DEFS); skinStyle(); fxCls(); showTitle(); }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => S);

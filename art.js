@@ -119,6 +119,56 @@ boss: () => `<svg viewBox="0 0 240 240"><ellipse cx="120" cy="226" rx="96" ry="1
  <path d="M30 226 Q22 140 60 96" stroke="#d9564e" stroke-width="2" fill="none" opacity=".6"/></svg>`,
 
 /* 主角：深色大衣、識別證發著微光的肖像徽章 */
+/* 碎紙機獸：上方投紙口咬著紙，下方吐出紙條觸手 */
+shredder: () => `<svg viewBox="0 0 220 220">${ground(160)}
+ ${[46,66,86,106,126,146,166].map((x,i)=>`<path d="M${x} 150 q${(i%2?8:-8)} 24 ${(i%2?-4:6)} 52" stroke="#d9c79c" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M${x} 150 q${(i%2?8:-8)} 24 ${(i%2?-4:6)} 52" stroke="#8a7a58" stroke-width="2" fill="none" opacity=".6"/>`).join("")}
+ <path d="M30 70 L190 70 L182 154 L38 154 Z" fill="url(#mIron)"/>
+ <path d="M30 70 L190 70 L186 84 L34 84 Z" fill="#9aa1ab" opacity=".5"/>
+ <rect x="50" y="56" width="120" height="16" rx="3" fill="#0a0a0c"/>
+ <path d="M70 58 L78 20 L150 26 L144 60 Z" fill="url(#paperG)"/><path d="M84 32 h46 M82 42 h50" stroke="#6d5f45" stroke-width="1.6" opacity=".6"/>
+ ${[56,72,88,104,120,136,152].map(x=>`<path d="M${x} 72 l8 10 l8 -10 Z" fill="#e8dcc0"/>`).join("")}
+ <rect x="44" y="112" width="132" height="30" rx="4" fill="#0b0b0e"/>
+ ${eyeGlow(84, 100, 5, "glowR")}${eyeGlow(136, 100, 5, "glowR")}
+ <path d="M54 126 h112" stroke="#b3262f" stroke-width="3" opacity=".8"/><circle cx="168" cy="146" r="3" fill="#ff5a3c"/>
+ <path d="M30 70 L190 70" stroke="#c7ced6" stroke-width="2" opacity=".6"/></svg>`,
+
+/* 響不停電話：老式話機，聽筒像兩條手臂，電話線纏成尾巴 */
+phone: () => `<svg viewBox="0 0 220 220">${ground(140)}
+ <path d="M150 180 q30 -6 24 -30 q-6 -22 20 -26 q18 -2 14 -20" stroke="#1d1a20" stroke-width="6" fill="none"/>
+ <path d="M150 180 q30 -6 24 -30 q-6 -22 20 -26 q18 -2 14 -20" stroke="#5a5560" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+ <path d="M50 196 L62 120 Q110 100 158 120 L170 196 Z" fill="#2a1418"/>
+ <path d="M62 120 Q110 100 158 120 L162 140 Q110 122 58 140 Z" fill="#5c1d24"/>
+ <circle cx="110" cy="160" r="30" fill="#e8dcc0"/><circle cx="110" cy="160" r="9" fill="#2a1418"/>
+ ${Array.from({length:10},(_,i)=>{const a=-Math.PI*.85+i*Math.PI*1.7/9;return `<circle cx="${110+21*Math.cos(a)}" cy="${160+21*Math.sin(a)}" r="4.5" fill="#2a1418"/>`;}).join("")}
+ <path d="M34 96 Q40 66 70 62 L150 62 Q180 66 186 96 L170 104 Q166 86 150 84 L70 84 Q54 86 50 104 Z" fill="#1d1a20"/>
+ <path d="M70 62 L150 62" stroke="#6a6470" stroke-width="2"/>
+ ${eyeGlow(86, 140, 4, "glowR")}${eyeGlow(134, 140, 4, "glowR")}
+ <path d="M30 70 l-14 -14 M26 86 l-18 -4 M190 70 l14 -14 M194 86 l18 -4" stroke="#ffcf8a" stroke-width="3" stroke-linecap="round" opacity=".8"/></svg>`,
+
+/* 簡報投影魔：投影機頭顱，鏡頭射出刺眼光錐 */
+projector: () => `<svg viewBox="0 0 220 220">${ground(150)}
+ <path d="M150 96 L218 40 L218 170 Z" fill="url(#glowE)" opacity=".55"/>
+ <path d="M76 160 L60 204 M110 162 L110 206 M144 160 L160 204" stroke="#1a1b1f" stroke-width="7" stroke-linecap="round"/>
+ <rect x="34" y="70" width="128" height="92" rx="12" fill="url(#mIron)"/>
+ <rect x="34" y="70" width="128" height="18" rx="9" fill="#a2a9b2" opacity=".45"/>
+ ${[50,62,74,86].map(x=>`<rect x="${x}" y="134" width="6" height="18" rx="2" fill="#0b0c0e"/>`).join("")}
+ <circle cx="142" cy="114" r="30" fill="#0b0c0e"/><circle cx="142" cy="114" r="22" fill="#2a3440"/>
+ <circle cx="142" cy="114" r="14" fill="url(#glowE)"/><circle cx="142" cy="114" r="6" fill="#fff6e0"/>
+ ${eyeGlow(66, 104, 4, "glowR")}
+ <rect x="104" y="58" width="30" height="14" rx="3" fill="#2a2d33"/><path d="M60 162 h80" stroke="#0b0c0e" stroke-width="3"/></svg>`,
+
+/* 印章審核官：巨大木柄印章，底部朱紅印面 */
+stamp: () => `<svg viewBox="0 0 220 220">${ground(170)}
+ <path d="M44 166 L176 166 L184 196 L36 196 Z" fill="#7d1a22"/><path d="M44 166 L176 166 L178 174 L42 174 Z" fill="#b3262f"/>
+ <text x="110" y="191" text-anchor="middle" font-family="serif" font-weight="900" font-size="20" fill="#f1c8b8" opacity=".85">REJECTED</text>
+ <path d="M60 166 L70 112 L150 112 L160 166 Z" fill="#4a2e1c"/><path d="M70 112 L150 112 L146 124 L74 124 Z" fill="#6b4428"/>
+ <path d="M92 112 Q86 70 96 50 Q110 30 124 50 Q134 70 128 112 Z" fill="#5a3a22"/>
+ <ellipse cx="110" cy="44" rx="30" ry="20" fill="#3a2414"/><ellipse cx="104" cy="38" rx="12" ry="6" fill="#8a5c36" opacity=".6"/>
+ ${eyeGlow(92, 140, 5, "glowR")}${eyeGlow(128, 140, 5, "glowR")}
+ <path d="M94 152 Q110 160 126 152" stroke="#1a0c06" stroke-width="3" fill="none"/>
+ <path d="M60 130 L30 104 L22 116 M160 130 L192 100 L200 112" stroke="#3a2414" stroke-width="10" stroke-linecap="round" fill="none"/>
+ <rect x="188" y="78" width="26" height="34" rx="2" fill="url(#paperG)" transform="rotate(14 200 94)"/></svg>`,
+
 hero: () => `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="58" fill="#15131a"/>
  <path d="M14 120 Q18 82 58 76 Q100 80 106 120 Z" fill="#2a2a33"/><path d="M58 76 Q100 80 106 120 L80 120 Q84 92 58 76" fill="#16161c"/>
  <path d="M48 80 L60 104 L70 80" fill="#d9cfb8"/><path d="M58 86 L63 86 L64 108 L60 112 L56 108 Z" fill="#7d1a22"/>

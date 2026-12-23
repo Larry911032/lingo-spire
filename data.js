@@ -306,7 +306,30 @@ const CARDS = {
   coffee:  {n:"咖啡時間", en:"Coffee Break", t:"r", c:1, r:1, e:{heal:7,exhaust:1}, u:{heal:10,exhaust:1}},
   scan:    {n:"關鍵字掃描", en:"Keyword Scan", t:"r", c:0, r:1, e:{en:1,exhaust:1}, u:{en:2,exhaust:1}},
   notes:   {n:"摘要筆記", en:"Summary Notes", t:"r", c:1, r:1, e:{blk:4,draw:2}, u:{blk:6,draw:2}},
-  synth:   {n:"資訊整合", en:"Synthesis", t:"r", c:1, r:2, e:{focus:1,draw:1,power:1}, u:{focus:2,draw:1,power:1}}
+  synth:   {n:"資訊整合", en:"Synthesis", t:"r", c:1, r:2, e:{focus:1,draw:1,power:1}, u:{focus:2,draw:1,power:1}},
+  /* ---- 流派卡（v10 新增）：連擊、消耗、能力、聽力、格擋 ---- */
+  momentum:{n:"語感爆發", en:"Momentum", t:"v", c:1, r:1, arch:"連擊", e:{dmg:4,comboDmg:2}, u:{dmg:6,comboDmg:3}},
+  chain:   {n:"連珠妙語", en:"Chain Phrase", t:"v", c:2, r:2, arch:"連擊", e:{dmg:3,hits:3,comboDmg:1}, u:{dmg:4,hits:3,comboDmg:1}},
+  steady:  {n:"穩定輸出", en:"Steady Form", t:"g", c:1, r:1, arch:"連擊", e:{blk:4,comboBlk:2}, u:{blk:5,comboBlk:3}},
+  flow:    {n:"心流狀態", en:"Flow State", t:"r", c:1, r:2, arch:"連擊", e:{guard:1,power:1}, u:{guard:1,focus:1,power:1}},
+  paraph:  {n:"換句話說", en:"Paraphrase", t:"v", c:1, r:1, arch:"連擊", e:{dmg:6,comboDraw:1}, u:{dmg:8,comboDraw:1}},
+  purge:   {n:"清空桌面", en:"Clear the Desk", t:"v", c:1, r:2, arch:"消耗", e:{exAll:6,exhaust:1}, u:{exAll:8,exhaust:1}},
+  memo:    {n:"便條速記", en:"Quick Memo", t:"r", c:0, r:1, arch:"消耗", e:{draw:2,exhaust:1}, u:{draw:3,exhaust:1}},
+  recycle: {n:"資源回收", en:"Recycle", t:"g", c:1, r:2, arch:"消耗", e:{recycle:3,power:1}, u:{recycle:5,power:1}},
+  allin:   {n:"孤注一擲", en:"All In", t:"v", c:2, r:1, arch:"消耗", e:{dmg:20,exhaust:1}, u:{dmg:27,exhaust:1}},
+  breath:  {n:"深呼吸", en:"Deep Breath", t:"r", c:0, r:1, arch:"消耗", e:{heal:3,en:1,exhaust:1}, u:{heal:5,en:1,exhaust:1}},
+  routine: {n:"晨間例行", en:"Morning Routine", t:"g", c:1, r:1, arch:"能力", e:{mblk:3,power:1}, u:{mblk:5,power:1}},
+  preview: {n:"預習", en:"Preview", t:"r", c:1, r:2, arch:"能力", e:{xdraw:1,power:1}, u:{xdraw:1,blk:5,power:1}},
+  lexicon: {n:"詞海", en:"Lexicon", t:"v", c:1, r:1, arch:"能力", e:{vboost:3,power:1}, u:{vboost:4,power:1}},
+  replay:  {n:"重播鍵", en:"Replay", t:"l", c:1, r:1, arch:"聽力", e:{dmg:4,lcount:3}, u:{dmg:6,lcount:4}},
+  eartrain:{n:"耳力訓練", en:"Ear Training", t:"l", c:1, r:2, arch:"聽力", e:{lboost:3,power:1}, u:{lboost:5,power:1}},
+  shadow:  {n:"跟讀", en:"Shadowing", t:"l", c:1, r:1, arch:"聽力", e:{dmg:7,weak:1}, u:{dmg:9,weak:2}},
+  rebut:   {n:"反駁", en:"Rebuttal", t:"g", c:1, r:1, arch:"格擋", e:{blkDmg:1}, u:{blk:4,blkDmg:1}},
+  layers:  {n:"層層把關", en:"Double Check", t:"g", c:2, r:2, arch:"格擋", e:{dblBlk:1,exhaust:1}, u:{blk:5,dblBlk:1,exhaust:1}},
+  recap:   {n:"重點回顧", en:"Recap", t:"g", c:1, r:1, arch:"格擋", e:{blk:7,nextEn:1}, u:{blk:9,nextEn:1}},
+  outline: {n:"列大綱", en:"Outline", t:"r", c:1, r:1, e:{draw:1,en:1}, u:{draw:2,en:1}},
+  critique:{n:"挑語病", en:"Critique", t:"r", c:1, r:2, e:{vuln:2,weak:2,exhaust:1}, u:{vuln:3,weak:3,exhaust:1}},
+  citation:{n:"引經據典", en:"Citation", t:"r", c:2, r:2, e:{dmg:10,draw:2}, u:{dmg:14,draw:2}}
 };
 const STARTER = ["slash","slash","slash","shield","shield","shield","sound","sound","echo","skim"];
 
@@ -323,7 +346,15 @@ const RELICS = {
   pillow:{n:"午睡枕", d:"在休息室回復的生命增加為 45%。"},
   notebook:{n:"單字筆記本", d:"連續答對每滿 4 題，抽 1 張牌。"},
   lamp:{n:"檯燈", d:"閱讀卡額外抽 1 張牌。"},
-  mug:{n:"保溫杯", d:"最大生命 +10。"}
+  mug:{n:"保溫杯", d:"最大生命 +10。"},
+  bookmark:{n:"書籤", d:"每場戰鬥第一回合多抽 2 張牌。"},
+  highlighter:{n:"螢光筆", d:"每場戰鬥第一次連擊達到 3 時，能量 +1。"},
+  cardcase:{n:"名片夾", d:"每場戰鬥開始時專注 +1（攻擊傷害 +1）。"},
+  minutes:{n:"會議記錄本", d:"每回合第一次答對時，獲得 3 格擋。"},
+  flashcard:{n:"雙語字卡", d:"每場戰鬥第一次答錯時，連擊不會中斷。"},
+  planner:{n:"行事曆", d:"戰鬥獎勵多一張卡可以選。"},
+  chair:{n:"人體工學椅", d:"在休息室小睡時，最大生命 +4。"},
+  piggy:{n:"存錢筒", d:"每進入新的一章，獲得 60 金幣。"}
 };
 
 /* ---------- 藥劑（不用答題，直接生效） ---------- */
@@ -345,9 +376,21 @@ const ENEMIES = {
   wraith:{n:"加班幽靈", hp:34, art:"wraith", moves:[{a:10},{a:6,h:6,l:"吸走精神"},{v:2,a:4,l:"疲勞轟炸"}]},
   clock:{n:"會議鐘擺魔", hp:64, art:"clock", elite:1, moves:[{a:14},{a:4,x:3},{s:3,b:8,l:"會議延長"}]},
   golem:{n:"預算魔像", hp:74, art:"golem", elite:1, moves:[{b:14,a:6},{a:19},{w:2,v:2,l:"刪減預算"}]},
-  boss:{n:"截止日君王", hp:140, art:"boss", boss:1, moves:[{s:2,b:10,l:"倒數計時"},{a:18},{a:5,x:4},{w:2,v:2,l:"催稿"},{a:12,b:12}]}
+  boss:{n:"截止日君王", hp:170, art:"boss", boss:1, moves:[{s:2,b:10,l:"倒數計時"},{a:18},{a:5,x:4},{w:2,v:2,l:"催稿"},{a:12,b:12}]},
+  shredder:{n:"碎紙機獸", hp:32, art:"shredder", moves:[{a:7,x:2},{b:6,a:5},{v:2,a:6,l:"絞碎"}]},
+  phone:{n:"響不停電話", hp:28, art:"phone", moves:[{a:4,x:3},{w:1,a:7,l:"奪命連環 call"},{s:2,b:5,l:"未接來電"}]},
+  projector:{n:"簡報投影魔", hp:38, art:"projector", moves:[{a:11},{w:2,v:1,l:"刺眼強光"},{a:6,b:8}]},
+  stamp:{n:"印章審核官", hp:80, art:"stamp", elite:1, moves:[{a:12,b:6},{v:2,a:8,l:"駁回"},{s:3,a:5,x:2,l:"層層蓋章"}]},
+  colossus:{n:"預算巨像", hp:110, art:"golem", boss:1, big:1, moves:[{b:16,a:6},{a:16},{s:2,b:8,l:"追加預算"},{a:5,x:3}]},
+  chair:{n:"無盡會議之主", hp:140, art:"clock", boss:1, big:1, moves:[{a:8,x:2},{w:2,v:1,a:6,l:"議程延長"},{s:3,b:12,l:"臨時動議"},{a:22}]}
 };
-const NORMALS=["sticky","jam","inbox","wraith"], ELITES=["clock","golem"];
+/* 三章：每章的一般敵人、菁英與頭目 */
+const ACTS=[
+  {n:"文件迷宮", normals:["sticky","jam","inbox","shredder"], elites:["clock","stamp"], boss:"colossus"},
+  {n:"會議樓層", normals:["wraith","phone","projector","inbox"], elites:["golem","stamp"], boss:"chair"},
+  {n:"頂樓", normals:["jam","wraith","shredder","projector","phone"], elites:["clock","golem","stamp"], boss:"boss"}
+];
+const NORMALS=ACTS[0].normals, ELITES=ACTS[0].elites;
 
 /* 建立題庫：統一格式 {id,k,lv,...} */
 const Q = [];
@@ -359,7 +402,7 @@ P1.forEach((x,i)=>Q.push({id:"p1_"+i,k:"p1",lv:x[2],scene:x[0],o:x[1],e:x[3]}));
 P3.forEach((x,i)=>Q.push({id:"p3_"+i,k:"p3",lv:x[0],d:x[1],q:x[2],o:x[3],e:x[4]}));
 READ.forEach((x,i)=>Q.push({id:"r"+i,k:"r",lv:x[0],p:x[1],q:x[2],o:x[3],e:x[4]}));
 
-return {Q, WORDS, CARDS, STARTER, RELICS, POTIONS, ENEMIES, NORMALS, ELITES};
+return {Q, WORDS, CARDS, STARTER, RELICS, POTIONS, ENEMIES, NORMALS, ELITES, ACTS};
 })();
 /* 高階題庫擴充：data4.js～data7.js 用 LS_ADD 加入 700 分以上與母語程度題目 */
 window.LS_ADD = (lv, o) => {
