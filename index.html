@@ -555,6 +555,33 @@ button.relicbig:hover{border-color:var(--gold)}
 .photo{margin:0 0 8px;border-radius:4px;overflow:hidden;border:3px solid #efe6cf;box-shadow:0 0 0 1px #000,0 6px 16px rgba(0,0,0,.5);background:#efe6cf;transform:rotate(-.6deg)}
 .photo svg{display:block;width:100%;height:auto;aspect-ratio:16/9}
 .photo figcaption{padding:5px 8px 6px;font:400 13px var(--body);color:#5a4a38;background:#efe6cf}
+/* v12 手機版面 */
+#title .menu .row2{display:flex;gap:8px;width:min(100%,330px)}
+#title .menu .row2 .btn{flex:1 1 0;width:auto;padding:8px 10px;font-size:15px;min-height:44px}
+.photo{transform:none}
+.qp .qb{overflow-x:hidden}
+.maphead .tag,.maphd .tag{white-space:nowrap}
+.peekp{width:auto!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.peek{display:flex;justify-content:center;padding:8px}
+.peek .card{width:min(72vw,250px)!important;height:auto!important;aspect-ratio:110/156;font-size:1.4em;pointer-events:none}
+.peek .card .nm{font-size:20px!important}.peek .card .ds{font-size:16px!important;line-height:1.35}.peek .card .ty{font-size:13px!important}.peek .card .cost{width:46px!important;height:46px!important;font-size:22px!important}
+@media(max-width:430px){
+ .top{gap:4px;font-size:14px;padding-bottom:6px}
+ .pill{padding:2px 7px;min-height:30px;gap:4px}
+ .icb{width:34px;height:34px}
+ .relic,.pot{width:27px;height:27px}
+ .legend{font-size:13px;gap:4px 10px}
+ .maphead{font-size:16px}
+ .hintline{font-size:13px}
+}
+@media(max-height:740px){
+ #title .menu .h1{font-size:40px}
+ #title .menu>p:first-of-type{display:none}
+ #title .menu .btn{min-height:44px;padding-top:6px;padding-bottom:6px}
+ #title .menu .btn .tx small{font-size:12.5px}
+ #title .menu .rule{margin:4px 0}
+ .hand{height:160px}.card{width:100px;height:142px}.card .ds{font-size:11px}.card .nm{font-size:12px}
+}
 </style>
 </head>
 <body>

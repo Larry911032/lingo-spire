@@ -376,6 +376,10 @@ function cardHTML(c, i, cls = "") {
   const C = D.CARDS[c.k];
   return `<button class="card ${C.t} rare${C.r} ${cls}" data-i="${i}" aria-label="${esc(C.n)}，${C.c} 能量，${esc(desc(c))}"><span class="fr"></span><span class="cost">${C.c}</span><span class="nm ${c.up ? "up" : ""}">${esc(C.n)}${c.up ? "+" : ""}</span><span class="pic">${ART.cardArt(c.k, C.t)}<i></i></span><span class="ty">${kindOf(c)}・${TL[C.t]}</span><span class="ds">${esc(desc(c))}</span><span class="gl"></span><span class="bk"></span></button>`;
 }
+function peekCard(c) {
+  if (!c) return; buzz(10);
+  modal(`<div class="peek">${cardHTML(c, -1)}</div><p class="note" style="text-align:center">放開後點一下外面就能關閉。直接點手牌就是出牌。</p>`, null, "peekp");
+}
 function showDeck(cards, title, onPick, filter) {
   const list = cards.map((c, i) => ({c, i})).filter(x => !filter || filter(x.c));
   modal(`<div style="display:flex;align-items:center;gap:10px"><p class="h2" style="font-size:24px;flex:1">${esc(title)}</p><button class="btn sm" data-close>關閉</button></div>
@@ -571,12 +575,11 @@ function showTitle() {
    <p style="margin:0 0 8px;max-width:380px;color:#d9ccb2">一座被截止日詛咒的辦公高塔。每一張卡都是一道多益題，答對效果全開，答錯效果打折。爬過三章、每章十層，打倒最頂樓的截止日君王。</p>
    ${S.run ? `<button class="btn pri" data-cont>${BI.sword}${S.run.daily ? "繼續每日挑戰" : S.run.short ? "繼續快速一局" : "繼續冒險"}（${floorTxt(S.run)}）</button>` : ""}
    <button class="btn ${S.run ? "" : "pri"}" data-new>${S.run ? BI.redo + "重新開始" : BI.sword + "開始冒險"}</button>
-   ${S.run && (S.run.daily || S.run.short) ? "" : `<button class="btn" data-quick>${BI.redo}<span class="tx">快速一局<small>約 15 分鐘・一章六層・打完頭目就結束${S.run ? "・目前的冒險會先保留" : ""}</small></span></button>`}
+   ${S.run && (S.run.daily || S.run.short) ? "" : `<button class="btn" data-quick>${BI.redo}<span class="tx">快速一局<small>約 15 分鐘・六層・打完頭目就結束${S.run ? "・目前的冒險會先保留" : ""}</small></span></button>`}
    ${S.run && (S.run.daily || S.run.short) ? "" : `<button class="btn daily" data-daily>${BI.flag}<span class="tx">每日挑戰<small>今天：${dailyMods(today()).map(k => DMODS[k][0]).join("、")}${S.daily[today()] ? `・最高 ${S.daily[today()]} 分` : ""}</small></span></button>`}
    <button class="btn" data-coll>${BI.trophy}<span class="tx">成就・單字圖鑑・角色<small>${Object.keys(S.ach).length}/${ACH.length} 個成就・${codexN()}/${D.WORDS.length} 個單字</small></span></button>
    <button class="btn" data-rec>${BI.book}學習紀錄與錯題本${dueIds().length ? `（${dueIds().length} 題該複習）` : nm ? `（${nm}）` : ""}</button>
-   <button class="btn ghost" data-tut>${BI.flag}新手教學（練習戰）</button>
-   <button class="btn ghost" data-help>${BI.q}怎麼玩</button>
+   <div class="row2"><button class="btn ghost" data-tut>${BI.flag}新手教學</button><button class="btn ghost" data-help>${BI.q}怎麼玩</button></div>
    <p class="stat-line">${st.ans ? `連續練習 ${streak()} 天・累計答題 ${st.ans} 題・答對率 ${acc}%・已練熟 ${S.learned} 題錯題・最高 ${st.best || 0}F` : "第一次玩？按「開始冒險」會先帶你打一場練習戰，大約 3 分鐘。"}</p></div>`);
   s.querySelector("[data-tut]").onclick = () => { AU.play("click"); startTutorial(showTitle); };
   s.querySelector("[data-new]").onclick = () => {
@@ -977,11 +980,15 @@ function updB() {
   $("hint").textContent = hint;
   $("hand").innerHTML = B.hand.map((c, i) => cardHTML(c, i, `${canPlay(c) ? "" : "no"} ${c.fresh ? "draw" : ""} ${sug && canPlay(c) && sug(c) ? "sug" : ""}`)).join("");
   const hw = $("hand").clientWidth, cw = ($("hand").querySelector(".card") || {}).offsetWidth || 110;
-  const mg = n ? Math.min(-6, Math.max(-cw * .42, (hw - n * cw) / (2 * n) - 1)) : 0;
+  const mg = n ? Math.min(-6, Math.max(-cw * .44, (hw - 10 - n * cw) / (2 * n) - 1)) : 0;
   $("hand").querySelectorAll(".card").forEach((el, i) => {
     const off = i - (n - 1) / 2; el.style.transform = `rotate(${off * 3.5}deg) translateY(${Math.abs(off) * 4}px)`; el.style.zIndex = i + 1; if (hw) el.style.margin = `0 ${mg}px`;
     if (B.hand[i].fresh) el.style.animationDelay = (i * .06) + "s";
-    el.onclick = () => playCard(i);
+    let lp = null, held = false;
+    el.addEventListener("pointerdown", e => { if (e.pointerType !== "touch") return; held = false; clearTimeout(lp); lp = setTimeout(() => { held = true; peekCard(B.hand[i]); }, 450); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(t => el.addEventListener(t, () => clearTimeout(lp)));
+    el.addEventListener("contextmenu", e => e.preventDefault());
+    el.onclick = () => { if (held) { held = false; return; } playCard(i); };
     if (fxOn()) tilt(el);
   });
   B.hand.forEach(c => delete c.fresh);
