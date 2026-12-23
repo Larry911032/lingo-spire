@@ -3,6 +3,18 @@
 "use strict";
 const D = window.LS_DATA, ART = window.LS_ART, SK = window.LS_SKIN;
 const FOEIMG = {boss: "boss-deadline-king.webp"};
+/* ---------- 目標分數（難度） ---------- */
+const TARGETS = [
+  {n:"500 分", lv:2, d:"基礎單字、常見文法、短對話", hp:.9, dmg:.9},
+  {n:"600 分", lv:3, d:"多益中階：商務情境、常考文法", hp:1, dmg:1},
+  {n:"750 分", lv:4, d:"較難的搭配詞、假設語氣、推論型聽力", hp:1.04, dmg:1.02},
+  {n:"900 分", lv:5, d:"倒裝句、雙篇閱讀、間接回應", hp:1.08, dmg:1.04},
+  {n:"990 分", lv:6, d:"細微用法、三篇整合閱讀、言外之意", hp:1.12, dmg:1.06},
+  {n:"母語程度", lv:7, d:"道地慣用語、反諷語氣、學術新聞文章、快語速口語", hp:1.16, dmg:1.08}
+];
+const LVBAND = {1:"約 300–400 分", 2:"約 450–550 分", 3:"約 600–650 分", 4:"約 700–780 分", 5:"約 800–880 分", 6:"約 900–990 分", 7:"母語程度"};
+const tIdx = () => { const r = S.run; const t = r && r.target != null ? r.target : S.set.target; return Math.max(0, Math.min(TARGETS.length - 1, t == null ? 1 : t)); };
+const TG = () => TARGETS[tIdx()];
 /* ---------- 3D 特效等級 ---------- */
 const FXENV = (() => {
   const mm = q => { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
@@ -39,7 +51,8 @@ function fill(s) {
   s.v = 1;
   s.stats = Object.assign({ans:0, ok:0, by:{}, runs:0, wins:0, best:0}, s.stats || {});
   s.mist = s.mist || {};
-  s.set = Object.assign({rate:.95, exam:false, sfx:true, bgm:true, fx:"auto"}, s.set || {});
+  s.set = Object.assign({rate:.95, exam:false, sfx:true, bgm:true, fx:"auto", target:1}, s.set || {});
+  s.lvs = s.lvs || {};
   s.recent = Array.isArray(s.recent) ? s.recent : [];
   s.roll = Array.isArray(s.roll) ? s.roll : [];
   s.days = Array.isArray(s.days) ? s.days : [];
@@ -128,7 +141,7 @@ const TTS = (() => {
     if (role === "W") return pool.find(v => fem.test(v.name) && !/\bmale/i.test(v.name)) || pool[0];
     return pool.find(v => /google us english/i.test(v.name)) || pool.find(v => fem.test(v.name)) || pool[0];
   }
-  function speak(lines) {
+  function speak(lines, mult = 1) {
     return new Promise((res, rej) => {
       if (!ok) { rej("nosupport"); return; }
       const my = ++token; let started = false, i = 0;
@@ -139,7 +152,7 @@ const TTS = (() => {
         if (i >= lines.length) { clearTimeout(guard); res(); return; }
         const L = lines[i++], u = new SpeechSynthesisUtterance(L.text), v = voice(L.role);
         u.lang = "en-US"; if (v) u.voice = v;
-        u.rate = S.set.rate;
+        u.rate = Math.min(1.6, S.set.rate * mult);
         u.pitch = L.role === "M" ? (v ? .95 : .7) : L.role === "W" ? 1.15 : 1;
         u.onstart = () => { started = true; };
         u.onend = () => setTimeout(next, L.gap != null ? L.gap : 380);
@@ -259,12 +272,19 @@ function streak() {
 }
 const dueIds = () => Object.keys(S.mist).filter(id => (S.mist[id].due || 0) <= Date.now() && qById(id));
 function rollAcc() { const r = S.roll.slice(-24); return r.length >= 10 ? r.reduce((a, b) => a + b, 0) / r.length : null; }
-function levelName() { const a = rollAcc(); return a == null ? "標準（答滿 10 題後自動調整）" : a >= .8 ? "偏難（你最近答對率很高）" : a < .5 ? "偏易（先把基礎打穩）" : "標準"; }
+function levelName() { const a = rollAcc(); return `${TG().n}目標・` + (a == null ? "標準（答滿 10 題後自動微調）" : a >= .8 ? "偏難（你最近答對率很高）" : a < .5 ? "偏易（先把基礎打穩）" : "標準"); }
+function scoreEst() {
+  let best = 0; const rows = [];
+  for (let lv = 1; lv <= 7; lv++) { const x = S.lvs[lv]; if (!x || !x[1]) continue; rows.push([lv, x[0], x[1]]); if (x[1] >= 6 && x[0] / x[1] >= .7) best = lv; }
+  const txt = !rows.length ? "還沒有足夠的答題資料" : !best ? "約 400 分以下，或資料還不夠（每一級至少答 6 題才會列入估算）" : best === 7 ? "約 990 分，而且能應付母語程度的題目" : LVBAND[best];
+  return {txt, rows};
+}
 function lvW(lv) {
   if (B && B.tut) return lv === 1 ? 1 : .02;
-  const f = run() ? run().floor : 3; const t = f <= 4 ? [1, .7, .15] : f <= 8 ? [.5, 1, .5] : [.25, .8, 1];
-  const a = rollAcc(), adj = a == null ? [1, 1, 1] : a >= .8 ? [.55, 1, 1.6] : a < .5 ? [1.6, 1, .45] : [1, 1, 1];
-  return (t[lv - 1] || .5) * adj[lv - 1];
+  const c = TG().lv, f = run() ? Math.max(1, run().floor) : 4;
+  const a = rollAcc(), adj = a == null ? 0 : a >= .8 ? .55 : a < .5 ? -.7 : 0;
+  const pos = c - 1 + (f - 1) / 12 * 1.5 + adj, d = lv - pos;
+  return Math.exp(-d * d / .6) + (Math.abs(d) < 2.2 ? .015 : .0005);
 }
 function pickQ(t, onlyKind) {
   const kind = onlyKind || (B && B.tut ? ({v:"v", g:"g", l:"p2", r:"r"})[t] : wpick(KINDS[t]));
@@ -281,7 +301,7 @@ function buildQ(q) {
     case "v": case "g":
       return {html:`<p class="qtext">${blank(q.q)}</p>`, opts:q.o.map((t, i) => ({t, ok:!i})), expl:q.e, say:q.q.replace("___", q.o[0])};
     case "m": {
-      const en = Math.random() < .6, others = shuffle(D.WORDS.filter(w => w[1] !== q.mean && w[0] !== q.w)).slice(0, 3);
+      const en = Math.random() < .6, near = D.WORDS.filter(w => w[1] !== q.mean && w[0] !== q.w && Math.abs(w[2] - q.lv) <= 1), others = shuffle(near.length >= 3 ? near : D.WORDS.filter(w => w[1] !== q.mean && w[0] !== q.w)).slice(0, 3);
       return en
         ? {html:`<p class="note">選出這個單字的中文意思</p><p class="qtext" style="font:700 32px var(--disp)">${esc(q.w)}</p>`, opts:[{t:q.mean, ok:true}, ...others.map(w => ({t:w[1], ok:false}))], expl:`${q.w}＝${q.mean}。例句：${q.ex}`, auto:[{text:q.w, role:"N"}], say:q.ex}
         : {html:`<p class="note">哪一個英文單字是這個意思？</p><p class="qtext" style="font:700 28px var(--body)">${esc(q.mean)}</p>`, opts:[{t:q.w, ok:true}, ...others.map(w => ({t:w[0], ok:false}))], expl:`${q.w}＝${q.mean}。例句：${q.ex}`, say:q.ex};
@@ -299,6 +319,7 @@ function buildQ(q) {
 function record(q, ok, my) {
   const st = S.stats; st.ans++; if (ok) st.ok++;
   st.by[q.k] = st.by[q.k] || [0, 0]; st.by[q.k][1]++; if (ok) st.by[q.k][0]++;
+  const L = S.lvs[q.lv] = S.lvs[q.lv] || [0, 0]; L[1]++; if (ok) L[0]++;
   const now = Date.now();
   if (!ok) { const m = S.mist[q.id] || {n:0}; m.n = Math.min(3, m.n + 1); m.t = now; m.my = my; m.due = now + 10 * MIN; S.mist[q.id] = m; }
   else if (S.mist[q.id]) { const m = S.mist[q.id]; if (--m.n <= 0) { delete S.mist[q.id]; S.learned++; if (run()) run().fixed = (run().fixed || 0) + 1; } else m.due = now + (m.n >= 2 ? DAY : 3 * DAY); }
@@ -312,7 +333,7 @@ function record(q, ok, my) {
 /* 題目視窗：回傳 Promise<{ok,fast}> 或 {cancel:true} */
 function ask(q, o = {}) {
   return new Promise(resolve => {
-    const b = buildQ(q), opts = shuffle(b.opts), col = o.color || KCOL[q.k];
+    const b = buildQ(q), opts = shuffle(b.opts), col = o.color || KCOL[q.k]; b.rate = q.lv >= 7 ? 1.2 : q.lv >= 6 ? 1.08 : 1;
     const audioOpts = q.k === "p1" || (q.k === "p2" && S.set.exam);
     let lines = (b.lines || []).slice();
     if (audioOpts) lines = lines.concat(opts.map((x, i) => ({text:`${LET[i]}. ${x.t}`, role:"N", gap:650})));
@@ -347,7 +368,7 @@ function ask(q, o = {}) {
       if (!lines.length) return;
       if (!TTS.ok) { showText("這個瀏覽器不支援英文語音，已改成文字顯示。"); return; }
       wave.classList.add("on"); AU.duck(true);
-      try { await TTS.speak(answered ? (b.lines || []).concat(audioOpts ? opts.map((x, i) => ({text:`${LET[i]}. ${x.t}`, role:"N", gap:500})) : []) : lines); played = true; }
+      try { await TTS.speak(answered ? (b.lines || []).concat(audioOpts ? opts.map((x, i) => ({text:`${LET[i]}. ${x.t}`, role:"N", gap:500})) : []) : lines, b.rate); played = true; }
       catch (e) { if (!answered) showText("語音沒有播放出來，已改成文字顯示。"); }
       wave.classList.remove("on"); AU.duck(false);
       startTimer();
@@ -372,7 +393,7 @@ function ask(q, o = {}) {
       const f = ov.querySelector(".qf");
       f.innerHTML = `${canSay && TTS.ok ? `<button class="link" data-say>再聽一次${b.say ? "整句" : ""}</button>` : ""}<span class="sp"></span><button class="btn ${ok ? "pri" : ""}" data-go>${ok ? (o.okLabel || "發動卡牌") : (o.badLabel || "繼續")}</button>`;
       const sayB = f.querySelector("[data-say]");
-      if (sayB) sayB.onclick = () => { clearTimeout(autoT); if (b.say) TTS.speak([{text:b.say, role:"N"}]).catch(() => {}); else playAudio(); };
+      if (sayB) sayB.onclick = () => { clearTimeout(autoT); if (b.say) TTS.speak([{text:b.say, role:"N"}], b.rate).catch(() => {}); else playAudio(); };
       f.querySelector("[data-go]").onclick = () => { AU.play("click"); done({ok, fast}); };
       f.querySelector("[data-go]").focus({preventScroll:true});
       if (ok && o.auto !== false) { autoT = setTimeout(() => done({ok, fast}), 1900); P.addEventListener("pointerdown", () => clearTimeout(autoT), {once:true}); }
@@ -387,7 +408,7 @@ function ask(q, o = {}) {
     }
     document.addEventListener("keydown", key);
     if (listen) { if (!TTS.ok) showText("這個瀏覽器不支援英文語音，已改成文字顯示。"); else setTimeout(playAudio, 380); }
-    else { startTimer(); if (b.auto && TTS.ok) TTS.speak(b.auto).catch(() => {}); }
+    else { startTimer(); if (b.auto && TTS.ok) TTS.speak(b.auto, b.rate).catch(() => {}); }
   });
 }
 
@@ -440,7 +461,8 @@ function showHelp() {
    <li>答對：效果 100%；時間條走完前答對再 <b>+25%</b>；連續答對 3 題 +20%、6 題 +40%。</li>
    <li>答錯：傷害和格擋只剩 40%，附加效果失效，連擊歸零。題目會收進錯題本。</li>
    <li>錯題會在 10 分鐘後、1 天後、3 天後再出現，答對幾次才算練熟（間隔複習）。</li>
-   <li>題目難度會照你最近的答對率自動調整，越往高樓也越難。</li>
+   <li>開局選目標分數（500 分到 990 分，再到母語程度）。目標越高，題目越難、敵人越強。</li>
+   <li>題目難度也會照你最近的答對率自動微調，越往高樓也越難。學習紀錄會依答對的題目等級估算大概的多益分數。</li>
   </ul>
   <div style="display:grid;gap:6px;font-size:15px">
    <div><span class="kbd" style="background:var(--v)"></span><b>單字卡</b>（攻擊）：Part 5 字彙題、單字字義</div>
@@ -473,8 +495,18 @@ function genMap() {
   nodes.push({f:13, l:1, t:"boss", next:[]});
   return nodes;
 }
-function newRun() {
-  S.run = {hp:60, max:60, coins:70, pots:["tea"], deck:D.STARTER.map(k => ({k, up:0})), relics:[], floor:0, map:genMap(), path:[], cur:null, pending:null, asked:0, right:0, kills:0};
+function newRun() { showTarget(); }
+function showTarget() {
+  const cur = S.set.target == null ? 1 : S.set.target;
+  const s = screen("target", `<div class="center scroll"><span class="tag">選擇挑戰等級</span><p class="h2">你這次的目標分數是？</p>
+   <p class="sub" style="color:#d9ccb2">目標越高，題目越難，敵人也越強。每次冒險開始都可以重新選。</p>
+   <div class="choice">${TARGETS.map((t, i) => `<button class="btn tgt ${i === cur ? "on" : ""}" data-t="${i}"><b>${t.n}${i === cur ? "<small>上次選的</small>" : ""}</b><span>${esc(t.d)}</span></button>`).join("")}</div>
+   <button class="btn ghost sm" data-back>← 回標題</button></div>`);
+  s.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { AU.play("click"); S.set.target = +b.dataset.t; save(); startRun(+b.dataset.t); });
+  s.querySelector("[data-back]").onclick = () => { AU.play("click"); showTitle(); };
+}
+function startRun(target) {
+  S.run = {target, hp:60, max:60, coins:70, pots:["tea"], deck:D.STARTER.map(k => ({k, up:0})), relics:[], floor:0, map:genMap(), path:[], cur:null, pending:null, asked:0, right:0, kills:0};
   const opts = shuffle(Object.keys(D.RELICS).filter(k => k !== "mug")).slice(0, 3);
   S.run.pending = {type:"bless", opts};
   save();
@@ -515,7 +547,7 @@ function showMap() {
     return `<button class="node ${n.t === "boss" ? "boss" : ""} ${c ? "can" : d ? "done" : "lock"} ${cur ? "cur" : ""}" style="left:${n.f === 13 ? 50 : X[n.l]}%;top:${y(n.f)}px" data-f="${n.f}" data-l="${n.l}" ${c ? "" : "disabled"} aria-label="${n.f}F ${NT[n.t]}">${ART.ICON[n.t]}</button>`;
   }).join("");
   const fl = Array.from({length:13}, (_, i) => `<span class="flabel" style="top:${y(i + 1) - 9}px">${i + 1}F</span>`).join("");
-  const s = screen("map", `${topBar()}<div class="maphd"><p class="maphead">${r.path.length ? "選擇下一層要去的地方" : "高塔藍圖：選一條路線開始攀登"}</p>${fxOn() && FXENV.d3 ? `<button class="btn sm" data-m3>3D 高塔</button>` : ""}</div>
+  const s = screen("map", `${topBar()}<div class="maphd"><p class="maphead">${r.path.length ? "選擇下一層要去的地方" : "高塔藍圖：選一條路線開始攀登"}<small class="tgtag">目標 ${TG().n}</small></p>${fxOn() && FXENV.d3 ? `<button class="btn sm" data-m3>3D 高塔</button>` : ""}</div>
    <div class="mapwrap"><div class="mapin" style="height:${h}px"><div class="shaft"></div><svg class="lines" viewBox="0 0 100 ${h}" preserveAspectRatio="none">${lines}</svg>${fl}${nodesH}</div></div>
    <div class="legend">${["battle", "elite", "rest", "shop", "event", "chest"].map(t => `<span>${ART.ICON[t]}${NT[t]}</span>`).join("")}</div>`);
   bindTop(s);
@@ -529,7 +561,7 @@ function showMap3D() {
   const r = run(), can = reachable(), canSet = new Set(can.map(n => n.f + "-" + n.l));
   const inPath = (f, l) => r.path.some(p => p.f === f && (p.l === l || f === 13));
   const last = r.path[r.path.length - 1], reached = last ? last.f : 0;
-  const s = screen("map", `${topBar()}<div class="maphd"><p class="maphead">${r.path.length ? "選擇下一層要去的地方" : "選一條路線開始攀登"}</p><button class="btn sm" data-m2>平面地圖</button></div>
+  const s = screen("map", `${topBar()}<div class="maphd"><p class="maphead">${r.path.length ? "選擇下一層要去的地方" : "選一條路線開始攀登"}<small class="tgtag">目標 ${TG().n}</small></p><button class="btn sm" data-m2>平面地圖</button></div>
    <div class="t3wrap" id="t3wrap"><div class="t3bg"></div><div class="t3cam"><div class="t3world" id="t3w"></div></div><div class="t3fog"></div>
     <p class="t3tip">左右拖曳旋轉高塔，上下拖曳看其他樓層</p></div>
    <div class="legend">${["battle", "elite", "rest", "shop", "event", "chest"].map(t => `<span>${ART.ICON[t]}${NT[t]}</span>`).join("")}</div>`);
@@ -605,7 +637,7 @@ function startBattle(kind) {
   const r = run();
   const tut = kind === "tut";
   const key = tut ? "sticky" : kind === "boss" ? "boss" : kind === "elite" ? pick(D.ELITES) : pick(D.NORMALS);
-  const E = D.ENEMIES[key], hp = tut ? 20 : E.boss ? E.hp : Math.round(E.hp * (E.elite ? 1 + (r.floor - 1) * .04 : .85 + (r.floor - 1) * .06));
+  const E = D.ENEMIES[key], hp = tut ? 20 : Math.round((E.boss ? E.hp : E.hp * (E.elite ? 1 + (r.floor - 1) * .04 : .85 + (r.floor - 1) * .06)) * TG().hp);
   const deck = r.deck.map(c => ({k:c.k, up:c.up, id:uidN++}));
   B = {kind, key, tut, step:0, e:{hp, max:hp, blk:0, str:0, weak:0, vuln:0, mi:0, last:-1, phase:0}, p:{blk:0, weak:0, vuln:0, focus:0, thorns:0},
        en:3, draw:tut ? deck.slice().reverse() : shuffle(deck), hand:[], disc:[], exh:[], turn:0, combo:0, best:0, asked:0, right:0, missed:0, missIds:[], busy:false, intent:null};
@@ -786,7 +818,7 @@ function pickIntent() {
     let i = rand(E.moves.length); if (i === B.e.last) i = (i + 1 + rand(E.moves.length - 1)) % E.moves.length;
     B.e.last = i; mv = E.moves[i];
   }
-  mv = Object.assign({}, mv); if (mv.a && !E.boss) mv.a = Math.round(mv.a * (1 + (f - 1) * .035)); mv.x = mv.x || 1;
+  mv = Object.assign({}, mv); if (mv.a && !E.boss) mv.a = Math.round(mv.a * (1 + (f - 1) * .035)); if (mv.a) mv.a = Math.round(mv.a * TG().dmg); mv.x = mv.x || 1;
   B.intent = mv;
 }
 async function playCard(i) {
@@ -1110,6 +1142,7 @@ function showRecords(tab = "全部") {
     <p style="margin:4px 0">累計答題 <b>${st.ans}</b> 題，答對率 <b>${st.ans ? Math.round(st.ok / st.ans * 100) : 0}%</b>。冒險 ${st.runs} 次，通關 ${st.wins} 次，最高 ${st.best}F。</p>
     <div class="sbars">${Object.keys(grp).map(g => { const [o, t] = grp[g], p = t ? Math.round(o / t * 100) : 0; return `<div class="sbar"><b>${g}</b><div class="bar"><b style="width:${p}%;background:${colors[g]}"></b></div><span>${t ? `${p}%（${o}/${t}）` : "還沒練"}</span></div>`; }).join("")}</div>
     <p style="margin:4px 0">連續練習 <b>${streak()}</b> 天・已練熟 <b>${S.learned}</b> 題錯題・目前題目難度：<b>${levelName()}</b></p>
+    ${(() => { const e = scoreEst(); return `<p style="margin:10px 0 4px">估計多益程度：<b>${esc(e.txt)}</b></p>${e.rows.length ? `<div class="lvrows">${e.rows.map(([lv, o, t]) => `<span class="${lv === 7 ? "nat" : ""}">${lv === 7 ? "母語級" : `第 ${lv} 級（${LVBAND[lv].replace("約 ", "")}）`}：${o}/${t}</span>`).join("")}</div>` : ""}<p class="note">依你在各難度答對的比例粗估：某一級答對 70% 以上（至少 6 題）就算達到那一級。只是練習參考，不等於正式成績。</p>`; })()}
     <p class="note">哪條最短就是最弱的一塊。研究顯示「隔一段時間再回想」比一直重看更記得住，所以每天回來打一場、清一下該複習的錯題最有效。</p>
     <p style="margin:14px 0 6px;font:600 17px var(--disp)">快速練習（10 題，不用打怪）</p>
     <div class="tabs">${[["v", "練單字"], ["g", "練文法"], ["l", "練聽力"], ["r", "練閱讀"]].map(x => `<button data-pr="${x[0]}">${x[1]}</button>`).join("")}</div>

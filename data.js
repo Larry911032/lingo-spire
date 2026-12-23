@@ -1,6 +1,7 @@
 /* 語擊高塔 Lingo Spire — 題庫與遊戲資料
    所有題目皆為原創，仿多益（TOEIC）題型。每題的第一個選項是正確答案，遊戲顯示時會打亂順序。
-   等級 lv：1 ≈ 300–400 分、2 ≈ 450–550 分、3 ≈ 600 分以上 */
+   等級 lv：1 ≈ 300–400 分、2 ≈ 450–550 分、3 ≈ 600–650 分；
+   4 ≈ 700–780 分、5 ≈ 800–880 分、6 ≈ 900–990 分（data4–6.js）、7 = 母語程度（data7.js） */
 window.LS_DATA = (() => {
 
 /* ---------- 單字：句中填空（Part 5 字彙題） ---------- */
@@ -360,3 +361,14 @@ READ.forEach((x,i)=>Q.push({id:"r"+i,k:"r",lv:x[0],p:x[1],q:x[2],o:x[3],e:x[4]})
 
 return {Q, WORDS, CARDS, STARTER, RELICS, POTIONS, ENEMIES, NORMALS, ELITES};
 })();
+/* 高階題庫擴充：data4.js～data7.js 用 LS_ADD 加入 700 分以上與母語程度題目 */
+window.LS_ADD = (lv, o) => {
+  const D = window.LS_DATA, Q = D.Q, P = (k, i) => k + lv + "_" + i;
+  (o.VOCAB || []).forEach((x, i) => Q.push({id:P("v", i), k:"v", lv, q:x[0], o:x[1], e:x[2]}));
+  (o.WORDS || []).forEach((x, i) => { D.WORDS.push([x[0], x[1], lv, x[2]]); Q.push({id:P("m", i), k:"m", lv, w:x[0], mean:x[1], ex:x[2]}); });
+  (o.GRAMMAR || []).forEach((x, i) => Q.push({id:P("g", i), k:"g", lv, q:x[0], o:x[1], e:x[2]}));
+  (o.P2 || []).forEach((x, i) => Q.push({id:P("p2_", i), k:"p2", lv, s:x[0], o:x[1], e:x[2]}));
+  (o.P1 || []).forEach((x, i) => Q.push({id:P("p1_", i), k:"p1", lv, scene:x[0], o:x[1], e:x[2]}));
+  (o.P3 || []).forEach((x, i) => Q.push({id:P("p3_", i), k:"p3", lv, d:x[0], q:x[1], o:x[2], e:x[3]}));
+  (o.READ || []).forEach((x, i) => Q.push({id:P("r", i), k:"r", lv, p:x[0], q:x[1], o:x[2], e:x[3]}));
+};
