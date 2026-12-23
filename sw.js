@@ -1,0 +1,12 @@
+/* 語擊高塔：離線快取（只在一般網址打開時生效） */
+const CACHE = "lingo-spire-v11";
+const FILES = ["./", "index.html", "manifest.webmanifest", "data.js", "data4.js", "data5.js", "data6.js", "data7.js", "data8.js", "art.js", "skin.js", "game.js", "img/battle-hall-near.webp", "img/battle-hall.jpg", "img/boss-deadline-king.webp", "img/foe-boss.webp", "img/foe-clock.webp", "img/foe-golem.webp", "img/foe-hero.webp", "img/foe-inbox.webp", "img/foe-jam.webp", "img/foe-phone.webp", "img/foe-projector.webp", "img/foe-shredder.webp", "img/foe-stamp.webp", "img/foe-sticky.webp", "img/foe-wraith.webp", "img/hall.jpg", "img/title-clocktower.jpg", "img/title.jpg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("fetch", e => {
+  if (e.request.method !== "GET") return;
+  e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
+    if (res.ok && (new URL(e.request.url).origin === location.origin || /fonts\.(googleapis|gstatic)\.com/.test(e.request.url))) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); }
+    return res;
+  }).catch(() => caches.match("index.html"))));
+});

@@ -63,6 +63,8 @@ function fill(s) {
   s.mist = s.mist || {};
   s.set = Object.assign({rate:.95, exam:false, sfx:true, bgm:true, fx:"auto", target:1, quiz:"every", accent:"mix"}, s.set || {});
   s.tags = s.tags || {};
+  s.ach = s.ach || {}; s.codex = s.codex || {}; s.daily = s.daily || {}; s.dailyDays = Array.isArray(s.dailyDays) ? s.dailyDays : [];
+  s.stats.kills = s.stats.kills || 0; if (s.set.vib == null) s.set.vib = true; s.char = s.char || "rookie";
   s.lvs = s.lvs || {};
   s.recent = Array.isArray(s.recent) ? s.recent : [];
   s.roll = Array.isArray(s.roll) ? s.roll : [];
@@ -118,22 +120,99 @@ const AU = (() => {
     win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .3, "triangle", .18, i * .1)),
     lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, .4, "triangle", .15, i * .18)),
     turn: () => { tone(440, .1, "triangle", .1); tone(554, .14, "triangle", .1, .08); },
+    whoosh: () => sweep(.22, .22, 600, 3200),
+    crit: () => { noise(.22, .6, 2400); tone(220, .2, "square", .12, 0, 60); tone(1760, .18, "triangle", .1, .03); },
+    kill: () => { noise(.6, .55, 900); tone(140, .7, "sawtooth", .12, 0, 30); [880, 660, 440].forEach((f, i) => tone(f, .18, "triangle", .08, .1 + i * .06)); },
+    shatter: () => { noise(.3, .4, 5000); [2400, 1800, 2900].forEach((f, i) => tone(f, .12, "triangle", .05, i * .03)); },
+    combo: n => { const b = 520 * Math.pow(2, Math.min(12, n) / 12); tone(b, .09, "triangle", .14); tone(b * 1.5, .14, "triangle", .12, .06); if (n >= 6) tone(b * 2, .2, "sine", .1, .12); },
+    achieve: () => [784, 988, 1175, 1568].forEach((f, i) => { tone(f, .35, "sine", .12, i * .08); tone(f * 2, .2, "triangle", .04, i * .08); }),
+    step: () => { tone(320, .05, "triangle", .07); noise(.05, .1, 1800); },
+    chest: () => { [660, 880, 1100, 1320, 1760].forEach((f, i) => tone(f, .25, "sine", .1, i * .05)); noise(.2, .15, 6000); },
+    buy: () => { tone(1320, .06, "square", .05); tone(1760, .12, "square", .05, .06); tone(990, .2, "triangle", .12, .12); },
     bell: () => { const b = 98; [[1, .22, 4.5], [2, .14, 3.4], [2.4, .1, 2.8], [3, .08, 2.2], [4.2, .06, 1.6], [5.4, .04, 1.2]].forEach(([r, v, d]) => tone(b * r, d, "sine", v)); tone(b * .5, 4.8, "sine", .14); noise(.09, .35, 2500); }
   };
-  function play(n) { if (!S.set.sfx) return; init(); if (ctx && fx[n]) try { fx[n](); } catch (e) {} }
-  const prog = [[220, 277, 330], [185, 233, 277], [196, 247, 294], [165, 208, 247]];
-  function tick() {
-    if (!ctx) return;
-    const ch = prog[step % prog.length], t = ctx.currentTime; step++;
-    ch.forEach(f => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.045, t + .9); g.gain.linearRampToValueAtTime(0, t + 3.1);
-      o.connect(g); g.connect(music); o.start(t); o.stop(t + 3.2); });
-    [0, .75, 1.5, 2.25].forEach((d, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "triangle"; o.frequency.value = ch[(i + step) % 3] * 2;
-      g.gain.setValueAtTime(.025, t + d); g.gain.exponentialRampToValueAtTime(.001, t + d + .6); o.connect(g); g.connect(music); o.start(t + d); o.stop(t + d + .65); });
+  function sweep(d, v, f0, f1) {
+    const len = Math.floor(ctx.sampleRate * d), buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), gn = ctx.createGain(), t = ctx.currentTime;
+    src.buffer = buf; f.type = "bandpass"; f.Q.value = 1.4; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); gn.gain.value = v;
+    src.connect(f); f.connect(gn); gn.connect(master); src.start();
   }
-  function bgm(on) { init(); if (!ctx) return; if (on && !timer) { tick(); timer = setInterval(tick, 3000); } if (!on && timer) { clearInterval(timer); timer = null; } }
+  function play(n, a) { if (!S.set.sfx) return; init(); if (ctx && fx[n]) try { fx[n](a); } catch (e) {} }
+  /* ---- 背景音樂：即時合成的小型編曲器（每個場景一首，循環播放） ---- */
+  const SC = {min:[0, 2, 3, 5, 7, 8, 10], dor:[0, 2, 3, 5, 7, 9, 10], maj:[0, 2, 4, 5, 7, 9, 11], hmin:[0, 2, 3, 5, 7, 8, 11]};
+  const TR = {
+    title:{bpm:66, key:57, sc:"min", prog:[0, 5, 2, 6], lead:"bell", dens:.35, pad:.05, bass:"1...............", drum:null, arp:0},
+    map:{bpm:84, key:62, sc:"dor", prog:[0, 3, 0, 4], lead:"tri", dens:.42, pad:.035, bass:"1.......1...1...", drum:{k:"1.......1.......", s:"", h:"..1...1...1...1."}, arp:0},
+    calm:{bpm:72, key:65, sc:"maj", prog:[0, 4, 5, 3], lead:"bell", dens:.3, pad:.04, bass:"1.......1.......", drum:null, arp:.018},
+    act1:{bpm:112, key:57, sc:"min", prog:[0, 5, 6, 4], lead:"tri", dens:.5, pad:.03, bass:"1.1.1.1.1.1.1.1.", drum:{k:"1.......1.1.....", s:"....1.......1...", h:"1.1.1.1.1.1.1.1."}, arp:.022},
+    act2:{bpm:120, key:52, sc:"dor", prog:[0, 3, 6, 4], lead:"sq", dens:.52, pad:.03, bass:"1..1..1.1..1..1.", drum:{k:"1..1......1.....", s:"....1.......1..1", h:"1.1.1.1.1.1.1.1."}, arp:.02},
+    act3:{bpm:128, key:60, sc:"hmin", prog:[0, 5, 3, 4], lead:"saw", dens:.55, pad:.03, bass:"1.1.1.1.1.1.1.1.", drum:{k:"1...1...1...1...", s:"....1.......1...", h:".1.1.1.1.1.1.1.1"}, arp:.024},
+    boss:{bpm:138, key:50, sc:"hmin", prog:[0, 0, 5, 4], lead:"saw", dens:.6, pad:.04, bass:"1.11.1.11.1.1.11", drum:{k:"1...1...1...1.1.", s:"....1..1....1...", h:"1111111111111111"}, arp:.028}
+  };
+  let cur = null, want = null, tg = null, nt = 0, st16 = 0, loop = null, sched = null, dly = null;
+  function seeded(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  function compose(name) {
+    const T = TR[name], R = seeded(name), sc = SC[T.sc], deg = d => T.key + Math.floor(d / 7) * 12 + sc[((d % 7) + 7) % 7];
+    const mel = [];
+    for (let bar = 0; bar < 8; bar++) {
+      const root = T.prog[bar % 4]; let last = root + 7;
+      for (let s = 0; s < 16; s += 2) {
+        const strong = s % 8 === 0, on = strong ? R() < .9 : R() < T.dens;
+        if (!on) { mel.push(null); continue; }
+        const tones = [0, 2, 4].map(x => root + 7 + x), d = strong || R() < .6 ? tones[Math.floor(R() * 3)] : last + (R() < .5 ? 1 : -1);
+        last = d; mel.push({m:deg(d) + (bar >= 4 && R() < .3 ? 12 : 0), len:R() < .3 ? 4 : 2});
+      }
+    }
+    return {T, mel, deg};
+  }
+  function inst(type, f, t, d, v, out) {
+    const o = ctx.createOscillator(), gn = ctx.createGain(); let node = o;
+    o.type = type === "bell" ? "sine" : type === "tri" ? "triangle" : type === "sq" ? "square" : type === "saw" ? "sawtooth" : type;
+    o.frequency.setValueAtTime(f, t);
+    if (type === "saw" || type === "sq") { const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = type === "saw" ? 1800 : 1400; o.connect(lp); node = lp; }
+    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(v, t + .012); gn.gain.exponentialRampToValueAtTime(.0008, t + d);
+    node.connect(gn); gn.connect(out); o.start(t); o.stop(t + d + .05);
+    if (type === "bell") inst("sine", f * 2.01, t, d * .6, v * .35, out);
+  }
+  function drum(k, t, out) {
+    if (k === "k") { const o = ctx.createOscillator(), gn = ctx.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .22); gn.gain.setValueAtTime(.32, t); gn.gain.exponentialRampToValueAtTime(.001, t + .28); o.connect(gn); gn.connect(out); o.start(t); o.stop(t + .3); return; }
+    const len = Math.floor(ctx.sampleRate * (k === "s" ? .16 : .04)), buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), gn = ctx.createGain();
+    src.buffer = buf; f.type = k === "s" ? "bandpass" : "highpass"; f.frequency.value = k === "s" ? 1900 : 7000; gn.gain.value = k === "s" ? .16 : .05;
+    src.connect(f); f.connect(gn); gn.connect(out); src.start(t);
+    if (k === "s") { const o = ctx.createOscillator(), g2 = ctx.createGain(); o.frequency.value = 190; g2.gain.setValueAtTime(.08, t); g2.gain.exponentialRampToValueAtTime(.001, t + .1); o.connect(g2); g2.connect(out); o.start(t); o.stop(t + .12); }
+  }
+  function stepAt(t) {
+    const {T, mel, deg} = loop, s = st16 % 16, bar = Math.floor(st16 / 16) % 8, root = T.prog[bar % 4], spb = 15 / T.bpm;
+    if (s === 0) [0, 2, 4].forEach(x => inst("triangle", hz(deg(root + x) - 12), t, spb * 16, T.pad, tg));
+    if (T.bass[s] === "1") inst(T.drum ? "sq" : "triangle", hz(deg(root) - 24), t, spb * (T.drum ? 1.8 : 7), T.drum ? .07 : .09, tg);
+    if (s % 2 === 0) { const n = mel[bar * 8 + s / 2]; if (n) inst(T.lead, hz(n.m), t, spb * n.len * 1.6, T.lead === "bell" ? .07 : T.lead === "tri" ? .06 : .035, dly || tg); }
+    if (T.arp && s % 1 === 0) inst("triangle", hz(deg(root + [0, 2, 4, 7][s % 4]) + 12), t, spb * .9, T.arp, tg);
+    if (T.drum) ["k", "s", "h"].forEach(k => { if ((T.drum[k] || "")[s] === "1") drum(k, t, tg); });
+  }
+  function pump() {
+    if (!ctx || !loop || ctx.state !== "running") return;
+    while (nt < ctx.currentTime + .18) { stepAt(nt); nt += 15 / loop.T.bpm; st16++; }
+  }
+  function switchTo(name) {
+    if (!ctx || !S.set.bgm) return;
+    if (name === cur && sched) return;
+    if (tg) { const old = tg; old.gain.setTargetAtTime(0, ctx.currentTime, .25); setTimeout(() => { try { old.disconnect(); } catch (e) {} }, 1500); }
+    cur = name; loop = compose(name); st16 = 0; nt = ctx.currentTime + .08;
+    tg = ctx.createGain(); tg.gain.setValueAtTime(0, ctx.currentTime); tg.gain.linearRampToValueAtTime(1, ctx.currentTime + .9); tg.connect(music);
+    dly = ctx.createDelay(); dly.delayTime.value = 45 / loop.T.bpm; const fb = ctx.createGain(); fb.gain.value = .28; const wet = ctx.createGain(); wet.gain.value = .5;
+    const dry = ctx.createGain(); dry.gain.value = 1; const inN = ctx.createGain(); inN.connect(dry); dry.connect(tg); inN.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(tg); dly = inN;
+    if (!sched) sched = setInterval(pump, 50);
+  }
+  function stop() { if (sched) { clearInterval(sched); sched = null; } if (tg && ctx) tg.gain.setTargetAtTime(0, ctx.currentTime, .2); cur = null; }
+  function scene(name) { want = name; if (S.set.bgm && ctx) switchTo(name); }
+  function bgm(on) { init(); if (!ctx) return; if (on) switchTo(want || "title"); else stop(); }
+  document.addEventListener("visibilitychange", () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
   function duck(d) { if (ctx && music) music.gain.setTargetAtTime(d ? .08 : .5, ctx.currentTime, .15); }
-  return {play, bgm, duck, init};
+  return {play, bgm, duck, init, scene};
 })();
 
 /* ---------- 語音（speechSynthesis） ---------- */
@@ -211,9 +290,12 @@ function modal(html, bind, cls = "") {
 function screen(id, html) {
   app.querySelectorAll(".screen,.ov").forEach(e => e.remove());
   const s = document.createElement("div"); s.className = "screen"; s.id = id; s.innerHTML = html; app.appendChild(s);
+  AU.scene(id === "battle" ? (B && B.kind === "boss" ? "boss" : "act" + (run() ? actOf() : 1)) : id === "map" || id === "actin" ? "map" : ["title", "target", "won", "over", "chars", "dailyres"].includes(id) ? "title" : "calm");
+  if (id !== "battle") app.classList.remove("lowhp");
   return s;
 }
 const ICONS = {
+  trophy:`<svg viewBox="0 0 24 24"><path d="M7 4 H17 V9 A5 5 0 0 1 7 9 Z" fill="#e0bb6c"/><path d="M7 6 H4 V8 A3 3 0 0 0 7 11 M17 6 H20 V8 A3 3 0 0 1 17 11" stroke="#e0bb6c" stroke-width="1.6" fill="none"/><path d="M11 14 H13 V17 H16 V20 H8 V17 H11 Z" fill="#b58a3c"/></svg>`,
   gear:`<svg viewBox="0 0 24 24"><path fill="#fff" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 4.8-.1-2.6 2-1.6-2-3.4-2.4.8a8 8 0 0 0-2.2-1.3L15.4 2h-3.9l-.5 2.5a8 8 0 0 0-2.2 1.3l-2.4-.8-2 3.4 2 1.6-.1 2.6-1.9 1.6 2 3.4 2.4-.8c.7.5 1.4 1 2.2 1.3l.5 2.5h3.9l.5-2.5c.8-.3 1.5-.8 2.2-1.3l2.4.8 2-3.4Z"/></svg>`,
   deck:`<svg viewBox="0 0 24 24"><rect x="6" y="3" width="13" height="17" rx="2" fill="#fff" opacity=".5"/><rect x="3" y="5" width="13" height="17" rx="2" fill="#fff"/></svg>`,
   sword:`<svg viewBox="0 0 24 24"><path d="M5 19 L17 5 L20 4 L19 7 L7 21 Z" fill="#e8dcc4"/><path d="M3 16 L8 21" stroke="#b3262f" stroke-width="2.5" stroke-linecap="round"/></svg>`,
@@ -233,7 +315,9 @@ const BI = (() => {
     book: w(`<path d="M4 5 Q8 3.5 12 6 Q16 3.5 20 5 V19 Q16 17.5 12 20 Q8 17.5 4 19 Z" fill="none" stroke="#f3e2b8" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6 V20" stroke="#e0bb6c" stroke-width="1.6"/>`),
     flag: w(`<path d="M6 21 V3" stroke="#e0bb6c" stroke-width="2" stroke-linecap="round"/><path d="M7 4 H18 L15.5 8 L18 12 H7 Z" fill="#f3e2b8"/>`),
     q: w(`<text x="12" y="17.5" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="17" fill="#f3e2b8">?</text>`),
-    end: w(`<path d="M7 5 L18 12 L7 19 Z" fill="#f3e2b8"/>`)
+    end: w(`<path d="M7 5 L18 12 L7 19 Z" fill="#f3e2b8"/>`),
+    trophy: w(`<path d="M7 4 H17 V9 A5 5 0 0 1 7 9 Z" fill="#e0bb6c"/><path d="M7 6 H4 V8 A3 3 0 0 0 7 11 M17 6 H20 V8 A3 3 0 0 1 17 11" stroke="#e0bb6c" stroke-width="1.6" fill="none"/><path d="M11 14 H13 V17 H16 V20 H8 V17 H11 Z" fill="#b58a3c"/>`),
+    play: w(`<path d="M4 9 H8 L13 5 V19 L8 15 H4 Z" fill="#f3e2b8"/><path d="M16 8 Q19 12 16 16" stroke="#f3e2b8" stroke-width="2" fill="none" stroke-linecap="round"/>`)
   };
 })();
 const relicHTML = k => `<button class="relic" data-relic="${k}" aria-label="${esc(D.RELICS[k].n)}">${ART.relicIcon(k)}</button>`;
@@ -301,11 +385,12 @@ function showDeck(cards, title, onPick, filter) {
   });
 }
 function rollCards(n, rareBoost, allRare) {
-  const pool = Object.keys(D.CARDS).filter(k => D.CARDS[k].r > 0), out = [];
-  while (out.length < n) {
+  const pool = Object.keys(D.CARDS).filter(k => D.CARDS[k].r > 0 && cardOk(k)), out = [];
+  for (let guard = 0; out.length < n && guard < 200; guard++) {
     const r = allRare || Math.random() < (rareBoost ? .5 : .25) ? 2 : 1;
-    const opts = pool.filter(k => D.CARDS[k].r === r && !out.includes(k));
-    if (opts.length) out.push(pick(opts));
+    let opts = pool.filter(k => D.CARDS[k].r === r && !out.includes(k));
+    if (!opts.length) opts = pool.filter(k => !out.includes(k));
+    if (opts.length) out.push(pick(opts)); else break;
   }
   return out;
 }
@@ -391,7 +476,8 @@ function record(q, ok, my) {
   const td = today(); if (S.days[S.days.length - 1] !== td) { S.days.push(td); if (S.days.length > 60) S.days.shift(); }
   if (B) { B.asked++; if (ok) B.right++; else { B.missed++; B.missIds.push(q.id); } }
   if (run()) { const r = run(); r.asked++; if (ok) r.right++; else { r.miss = r.miss || []; if (!r.miss.includes(q.id)) r.miss.push(q.id); } }
-  save();
+  codexHit(q, ok);
+  save(); achCheck();
 }
 
 /* 題目視窗：回傳 Promise<{ok,fast}> 或 {cancel:true} */
@@ -483,8 +569,10 @@ function showTitle() {
   const s = screen("title", `<div class="art"><img src="img/title-clocktower.jpg" alt="" decoding="async"></div>${motes(22)}
    <div class="menu"><span class="en">LINGO SPIRE</span><h1 class="h1">語擊高塔</h1><div class="rule"></div>
    <p style="margin:0 0 8px;max-width:380px;color:#d9ccb2">一座被截止日詛咒的辦公高塔。每一張卡都是一道多益題，答對效果全開，答錯效果打折。爬過三章、每章十層，打倒最頂樓的截止日君王。</p>
-   ${S.run ? `<button class="btn pri" data-cont>${BI.sword}繼續冒險（${floorTxt(S.run)}）</button>` : ""}
+   ${S.run ? `<button class="btn pri" data-cont>${BI.sword}${S.run.daily ? "繼續每日挑戰" : "繼續冒險"}（${floorTxt(S.run)}）</button>` : ""}
    <button class="btn ${S.run ? "" : "pri"}" data-new>${S.run ? BI.redo + "重新開始" : BI.sword + "開始冒險"}</button>
+   ${S.run && S.run.daily ? "" : `<button class="btn daily" data-daily>${BI.flag}<span class="tx">每日挑戰<small>今天：${dailyMods(today()).map(k => DMODS[k][0]).join("、")}${S.daily[today()] ? `・最高 ${S.daily[today()]} 分` : ""}</small></span></button>`}
+   <button class="btn" data-coll>${BI.trophy}<span class="tx">成就・單字圖鑑・角色<small>${Object.keys(S.ach).length}/${ACH.length} 個成就・${codexN()}/${D.WORDS.length} 個單字</small></span></button>
    <button class="btn" data-rec>${BI.book}學習紀錄與錯題本${dueIds().length ? `（${dueIds().length} 題該複習）` : nm ? `（${nm}）` : ""}</button>
    <button class="btn ghost" data-tut>${BI.flag}新手教學（練習戰）</button>
    <button class="btn ghost" data-help>${BI.q}怎麼玩</button>
@@ -498,6 +586,12 @@ function showTitle() {
   const c = s.querySelector("[data-cont]"); if (c) c.onclick = () => { AU.play("click"); resume(); };
   s.querySelector("[data-rec]").onclick = () => { AU.play("click"); showRecords(); };
   s.querySelector("[data-help]").onclick = () => { AU.play("click"); showHelp(); };
+  s.querySelector("[data-coll]").onclick = () => { AU.play("click"); showColl(); };
+  const dl = s.querySelector("[data-daily]"); if (dl) dl.onclick = () => { AU.play("click"); const m = dailyMods(today());
+    modal(`<p class="h2" style="font-size:24px">每日挑戰・${esc(today())}</p><p>只有一章、十層。今天的地圖、開場道具選項和規則，每次挑戰都一樣，可以一直重打刷新最高分。${S.run ? "<br><b>你目前的冒險會先暫停保留，打完每日挑戰再繼續。</b>" : ""}</p>
+     <div class="lvrows">${m.map(k => `<span><b>${esc(DMODS[k][0])}</b>：${esc(DMODS[k][1])}</span>`).join("")}</div>
+     <p class="note">計分：樓層 × 100、答對題數 × 10、最高連擊 × 20、通關再加 1000。目標分數用你上次選的「${esc(TARGETS[S.set.target == null ? 1 : S.set.target].n)}」。</p>
+     <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm ghost" data-close>取消</button><button class="btn sm pri" data-go>開始</button></div>`, (ov, close) => { ov.querySelector("[data-go]").onclick = () => { close(); startDaily(); }; }); };
 }
 const TIPS = {
   "格擋":"格擋：先抵掉受到的傷害。你的格擋在你的回合開始時歸零，所以要在敵人攻擊的那回合出防禦卡。",
@@ -553,11 +647,12 @@ function genMap() {
     let t;
     if (f === 1) t = "battle"; else if (f === Math.ceil(FL / 2)) t = "chest"; else if (f === FL - 1) t = "rest";
     else if (f <= 2) t = wpick([["battle", .6], ["event", .25], ["shop", .15]]);
-    else t = wpick([["battle", .42], ["event", .18], ["elite", .14], ["rest", .13], ["shop", .13]]);
+    else t = wpick([["battle", .4], ["event", .21], ["elite", .13], ["rest", .13], ["shop", .13]]);
     const next = f < FL - 1 ? [l] : [1];
     if (f < FL - 1) { if (l > 0 && Math.random() < .5) next.push(l - 1); if (l < 2 && Math.random() < .5) next.push(l + 1); }
     nodes.push({f, l, t, next});
   }
+  if (!nodes.some(n => n.t === "shop")) { const c = nodes.filter(n => n.f >= 3 && n.f <= FL - 2 && n.t !== "chest"); if (c.length) pick(c).t = "shop"; }
   nodes.push({f:FL, l:1, t:"boss", next:[]});
   return nodes;
 }
@@ -570,18 +665,23 @@ function showTarget() {
    <button class="btn ghost sm" data-back>← 回標題</button></div>`);
   s.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
     AU.play("click"); const t = +b.dataset.t; S.set.target = t; save();
-    const mx = (S.asc || {})[t] || 0; if (!mx) return startRun(t, 0);
+    const mx = (S.asc || {})[t] || 0; if (!mx) return pickChar(t, 0);
     modal(`<p class="h2" style="font-size:24px">${esc(TARGETS[t].n)}：選擇挑戰等級</p><p class="note">你已經通關過這個目標。挑戰等級越高，限制越多，效果會累加。</p>
      <div class="choice" style="width:100%">${Array.from({length:mx + 1}, (_, i) => `<button class="btn ${i === mx ? "pri" : ""}" data-asc="${i}">${i ? `挑戰 ${i}` : "一般難度"}<small>${i ? esc(ASC.slice(1, i + 1).join("、")) : "沒有額外限制"}</small></button>`).join("")}</div>
      <div style="text-align:right;margin-top:10px"><button class="btn sm ghost" data-close>取消</button></div>`, (ov, close) => {
-      ov.querySelectorAll("[data-asc]").forEach(x => x.onclick = () => { close(); startRun(t, +x.dataset.asc); });
+      ov.querySelectorAll("[data-asc]").forEach(x => x.onclick = () => { close(); pickChar(t, +x.dataset.asc); });
     });
   });
   s.querySelector("[data-back]").onclick = () => { AU.play("click"); showTitle(); };
 }
-function startRun(target, asc = 0) {
-  S.run = {target, asc, act:1, hp:60, max:60, coins:asc >= 5 ? 30 : 70, pots:asc >= 5 ? [] : ["tea"], deck:D.STARTER.map(k => ({k, up:0})), relics:[], floor:0, map:genMap(), path:[], cur:null, pending:null, asked:0, right:0, kills:0};
-  const opts = shuffle(Object.keys(D.RELICS).filter(k => k !== "mug")).slice(0, 3);
+function startRun(target, asc = 0, o = {}) {
+  const ch = CHARS.find(c => c.id === (o.char || "rookie")) || CHARS[0];
+  S.run = {target, asc, act:1, ch:ch.id, hp:ch.hp, max:ch.hp, coins:asc >= 5 ? Math.round(ch.coins * .4) : ch.coins, pots:asc >= 5 ? [] : ["tea"], deck:ch.deck.map(k => ({k, up:0})), relics:ch.relic ? [ch.relic] : [], floor:0, map:genMap(), path:[], cur:null, pending:null, asked:0, right:0, kills:0, evSeen:[]};
+  if (o.daily) { const r = S.run; r.daily = o.daily;
+    if (dmod("listen")) r.deck.push({k:"replay", up:0}, {k:"replay", up:0});
+    if (dmod("fragile")) { r.max -= 10; r.hp = r.max; }
+    if (dmod("relic")) gainRelic(rollRelic()); }
+  const opts = shuffle(Object.keys(D.RELICS).filter(k => k !== "mug" && !S.run.relics.includes(k))).slice(0, 3);
   S.run.pending = {type:"bless", opts};
   save();
   if (!S.tutDone) { toast("第一次玩，先帶你打一場練習戰"); return startTutorial(resume); }
@@ -687,6 +787,7 @@ function showMap3D() {
   s.querySelectorAll(".node3.can").forEach(b => b.onclick = e => { if (moved) { e.preventDefault(); return; } AU.play("click"); const f = +b.dataset.f, l = +b.dataset.l; r.cur = {f, l}; r.floor = f; save(); enterNode(f, l); });
 }
 function enterNode(f, l) {
+  AU.play("step");
   const n = nodeAt(f, l), r = run(); r.floor = f;
   switch (n.t) {
     case "battle": return startBattle("normal");
@@ -702,7 +803,7 @@ function finishNode() {
   const r = run();
   if (r.cur) { r.path.push(r.cur); r.cur = null; }
   S.stats.best = Math.max(S.stats.best, gFloor());
-  save();
+  save(); achCheck();
 }
 
 /* ---------- 戰鬥 ---------- */
@@ -711,18 +812,18 @@ function startBattle(kind) {
   const r = run();
   const tut = kind === "tut";
   const A = D.ACTS[actOf() - 1], key = tut ? "sticky" : kind === "boss" ? A.boss : kind === "elite" ? pick(A.elites) : pick(A.normals);
-  const sf = sFloor(), an = ascN(), E = D.ENEMIES[key], hp = tut ? 20 : Math.round((E.boss ? E.hp : E.hp * (E.elite ? 1 + (sf - 1) * .04 : .85 + (sf - 1) * .06)) * TG().hp * (E.elite && an >= 1 ? 1.15 : 1) * (E.boss && an >= 3 ? 1.15 : 1));
+  const sf = sFloor(), an = ascN(), E = D.ENEMIES[key], hp = tut ? 20 : Math.round((E.boss ? E.hp : E.hp * (E.elite ? 1 + (sf - 1) * .04 : .85 + (sf - 1) * .06)) * TG().hp * (E.elite && an >= 1 ? 1.15 : 1) * (E.boss && an >= 3 ? 1.15 : 1) * (dmod("tough") ? 1.2 : 1));
   const deck = r.deck.map(c => ({k:c.k, up:c.up, id:uidN++}));
-  B = {kind, key, tut, step:0, e:{hp, max:hp, blk:0, str:0, weak:0, vuln:0, mi:0, last:-1, phase:0}, p:{blk:0, weak:0, vuln:0, focus:0, thorns:0},
+  B = {kind, key, tut, step:0, e:{hp, max:hp, blk:0, str:0, weak:0, vuln:0, mi:0, last:-1, phase:0}, p:{blk:0, weak:0, vuln:0, focus:0, thorns:0, lboost:dmod("listen") ? 2 : 0},
        en:3, draw:tut ? deck.slice().reverse() : shuffle(deck), hand:[], disc:[], exh:[], turn:0, combo:0, best:0, asked:0, right:0, missed:0, missIds:[], busy:false, intent:null, lplayed:0, nextEn:0, guardUsed:false, firstOk:false, flashUsed:false, hlUsed:false};
   const s = screen("battle", `${topBar()}
    <div class="stage" id="stage"><div class="bgart"><img src="img/battle-hall.jpg" alt="" decoding="async"></div>${fxOn() ? `<div class="fog3" aria-hidden="true"><i></i><i></i></div>` : motes(16)}
     <div class="intent" id="intent" data-tip="意圖"></div>
     <div class="foe${FOEIMG[E.art] ? " big" : E.big ? " huge" : ""}" id="foe" style="--aura:${AURA[E.art] || "#ff7a3d"}"><div class="spr"><img src="img/${foeImg(E)}" alt="${esc(E.n)}"></div><div class="wash"></div></div>
     ${fxOn() ? `<div class="nearart" aria-hidden="true"><img src="img/battle-hall-near.webp" alt="" decoding="async"></div><canvas class="embers" aria-hidden="true"></canvas>` : ""}
-    <div class="foeinfo"><span class="nm">${esc(E.n)}</span><div class="bar" id="ebar"><b></b><span></span></div><span class="st" id="est"></span></div>
+    <div class="foeinfo"><span class="nm">${esc(E.n)}</span><div class="bar" id="ebar"><i></i><b></b><span></span></div><span class="st" id="est"></span></div>
    </div>
-   <div class="me"><span class="ava"><img src="img/foe-hero.webp" alt="你"></span><div class="bar" id="pbar"><b style="background:#ff6b8a"></b><span></span></div><span class="st" id="pst"></span><span class="combo" id="combo"></span></div>
+   <div class="me"><span class="ava"><img src="img/foe-hero.webp" alt="你"></span><div class="bar" id="pbar"><i></i><b style="background:#ff6b8a"></b><span></span></div><span class="st" id="pst"></span><span class="combo" id="combo"></span></div>
    <div class="hintline" id="hint"></div>
    <div class="handrow"><div class="energy" id="en" aria-label="能量" data-tip="能量"></div><div class="piles"><button id="pdraw">牌庫 0</button><button id="pdisc">棄牌 0</button></div><span class="sp"></span><button class="btn pri" id="endt">${BI.end}結束回合</button></div>
    <div class="hand" id="hand"></div>`);
@@ -801,6 +902,13 @@ function sparks(el, n = 10, col = "#ffd9a0") {
     d.style.setProperty("--dx", Math.cos(ang) * dist + "px"); d.style.setProperty("--dy", Math.sin(ang) * dist + "px");
     app.appendChild(d); setTimeout(() => d.remove(), 600); }
 }
+function shards(el, col) {
+  if (!el) return; const a = app.getBoundingClientRect(), r = el.getBoundingClientRect();
+  for (let i = 0; i < 18; i++) { const d = document.createElement("div"); d.className = "shard"; const ang = Math.random() * Math.PI * 2, dist = 70 + Math.random() * 130;
+    d.style.left = (r.left - a.left + r.width * (.25 + Math.random() * .5)) + "px"; d.style.top = (r.top - a.top + r.height * (.25 + Math.random() * .5)) + "px";
+    d.style.background = i % 3 ? (col || "#ff7a3d") : "#fff1d6"; d.style.setProperty("--dx", Math.cos(ang) * dist + "px"); d.style.setProperty("--dy", (Math.sin(ang) * dist - 40) + "px"); d.style.setProperty("--r", rand(720) - 360 + "deg");
+    app.appendChild(d); setTimeout(() => d.remove(), 1100); }
+}
 function draw(n) {
   for (let i = 0; i < n; i++) {
     if (!B.draw.length) { if (!B.disc.length) break; B.draw = shuffle(B.disc); B.disc = []; }
@@ -814,7 +922,7 @@ function startTurn() {
   if (B.turn === 1 && has("badge")) B.p.blk = 6;
   if (B.turn === 1 && has("cardcase")) B.p.focus += 1;
   if (B.p.mblk) B.p.blk += B.p.mblk;
-  B.en = 3 + (B.turn === 1 && has("espresso") ? 1 : 0) + B.nextEn; B.nextEn = 0;
+  B.en = 3 + (B.turn === 1 && has("espresso") ? 1 : 0) + (B.turn === 1 && dmod("energy") ? 1 : 0) + B.nextEn; B.nextEn = 0;
   draw(5 + (B.p.xdraw || 0) + (B.turn === 1 && has("bookmark") ? 2 : 0)); B.busy = false; updB();
 }
 function chips(o, me) {
@@ -832,9 +940,9 @@ function updB() {
   if (!B) return; const r = run(), $ = id => document.getElementById(id);
   if (!$("ebar")) return;
   const e = B.e;
-  $("ebar").querySelector("b").style.width = (e.hp / e.max * 100) + "%"; $("ebar").querySelector("span").textContent = `${e.hp} / ${e.max}`;
+  $("ebar").querySelector("b").style.width = (e.hp / e.max * 100) + "%"; $("ebar").querySelector("i").style.width = (e.hp / e.max * 100) + "%"; $("ebar").querySelector("span").textContent = `${e.hp} / ${e.max}`;
   $("ebar").classList.toggle("blkon", e.blk > 0); $("est").innerHTML = chips(e);
-  $("pbar").querySelector("b").style.width = (r.hp / r.max * 100) + "%"; $("pbar").querySelector("span").textContent = `${r.hp} / ${r.max}`;
+  $("pbar").querySelector("b").style.width = (r.hp / r.max * 100) + "%"; $("pbar").querySelector("i").style.width = (r.hp / r.max * 100) + "%"; app.classList.toggle("lowhp", r.hp <= r.max * .3); $("pbar").querySelector("span").textContent = `${r.hp} / ${r.max}`;
   $("pbar").classList.toggle("blkon", B.p.blk > 0); $("pst").innerHTML = chips(B.p);
   const top = document.querySelector("#battle .top .pill"); if (top) top.innerHTML = `${ICONS.heart}${r.hp}/${r.max}`;
   $("combo").textContent = B.combo ? `連擊 ${B.combo}${B.combo >= 6 ? "・+40%" : B.combo >= 3 ? "・+20%" : ""}` : "";
@@ -878,9 +986,10 @@ function tilt(el) {
   const off = () => { el.classList.remove("tl"); el.style.setProperty("--rx", "0deg"); el.style.setProperty("--ry", "0deg"); };
   el.addEventListener("pointermove", set); el.addEventListener("pointerdown", set); el.addEventListener("pointerleave", off); el.addEventListener("pointercancel", off);
 }
-function fxAt(el, text, color) {
+function fxAt(el, text, color, o = {}) {
   if (!el) return; const a = app.getBoundingClientRect(), r = el.getBoundingClientRect();
-  const d = document.createElement("div"); d.className = "fx"; d.textContent = text; d.style.color = color;
+  const d = document.createElement("div"); d.className = "fx" + (o.size ? " s" + o.size : "") + (o.crit ? " crit" : ""); d.textContent = text; d.style.color = color;
+  d.style.setProperty("--dx", (rand(90) - 45) + "px");
   d.style.left = (r.left - a.left + r.width / 2 - 40 + rand(30)) + "px"; d.style.top = (r.top - a.top + r.height * .3) + "px";
   app.appendChild(d); setTimeout(() => d.remove(), 1000);
 }
@@ -923,7 +1032,7 @@ async function playCard(i) {
     const tr = tg ? tg.getBoundingClientRect() : rect0;
     requestAnimationFrame(() => requestAnimationFrame(() => { const dx = tr.left + tr.width / 2 - rect0.left - rect0.width / 2, dy = tr.top + tr.height / 2 - rect0.top - rect0.height / 2;
       f.style.transform = fxOn() ? `perspective(900px) translate3d(${dx}px,${dy}px,120px) rotateY(${dx < 0 ? -200 : 200}deg) rotateX(18deg) scale(.42)` : `translate(${dx}px,${dy}px) scale(.45) rotate(8deg)`; f.style.opacity = "0"; }));
-    setTimeout(() => f.remove(), 560);
+    setTimeout(() => f.remove(), 560); AU.play("whoosh");
     updB(); await sleep(300);
   }
   const E = eff(c);
@@ -939,9 +1048,9 @@ async function resolve(c, res) {
   const C = D.CARDS[c.k], E = eff(c), t = C.t, foe = document.getElementById("foe"), me = document.querySelector(".me .ava");
   let m;
   if (res.free || res.reuse) {
-    m = res.ok ? 1 + (res.fast ? .25 : 0) + (B.combo >= 6 ? .4 : B.combo >= 3 ? .2 : 0) : has("sticky") ? .7 : .4;
+    m = res.ok ? 1 + (res.fast ? (dmod("fast") ? .5 : .25) : 0) + (B.combo >= 6 ? .4 : B.combo >= 3 ? .2 : 0) : has("sticky") ? .7 : .4;
   } else if (res.ok) {
-    B.combo++; B.best = Math.max(B.best, B.combo); m = 1 + (res.fast ? .25 : 0) + (B.combo >= 6 ? .4 : B.combo >= 3 ? .2 : 0);
+    B.combo++; B.best = Math.max(B.best, B.combo); m = 1 + (res.fast ? (dmod("fast") ? .5 : .25) : 0) + (B.combo >= 6 ? .4 : B.combo >= 3 ? .2 : 0);
     if (!B.firstOk) { B.firstOk = true; if (has("minutes")) { B.p.blk += 3; fxAt(me, "+3 格擋", "#7cc8ff"); } }
     if (B.combo >= 3 && has("highlighter") && !B.hlUsed) { B.hlUsed = true; B.en += 1; toast("螢光筆：能量 +1"); }
   } else {
@@ -952,8 +1061,11 @@ async function resolve(c, res) {
   }
   if (t === "l" && has("phones")) m += .25;
   const sc = x => Math.max(1, Math.round(x * m)), st = x => res.ok ? x : Math.floor(x * m);
+  B.crit = res.ok && !res.reuse && !res.free && (res.fast || B.combo >= 3); B.htype = t;
+  if (res.ok && !res.free && !res.reuse) { AU.play("combo", B.combo); const ce = document.getElementById("combo"); if (ce) { ce.classList.remove("pop"); void ce.offsetWidth; ce.classList.add("pop"); }
+    if ([3, 6, 10, 15, 20].includes(B.combo)) banner(`連擊 ${B.combo}！`); }
   updB();
-  if (E.blk || E.comboBlk) { const b = sc((E.blk || 0) + (E.comboBlk || 0) * B.combo) + (t === "g" && has("redpen") ? 2 : 0); B.p.blk += b; fxAt(me, `+${b} 格擋`, "#7cc8ff"); AU.play("block"); }
+  if (E.blk || E.comboBlk) { const b = sc((E.blk || 0) + (E.comboBlk || 0) * B.combo) + (t === "g" && has("redpen") ? 2 : 0); B.p.blk += b; fxAt(me, `+${b} 格擋`, "#7cc8ff"); AU.play("block"); ringFx(me); }
   if (E.dblBlk && B.p.blk) { const add = res.ok ? B.p.blk : Math.floor(B.p.blk * .4); B.p.blk += add; fxAt(me, `格擋 +${add}`, "#7cc8ff"); AU.play("block"); }
   ["guard", "recycle", "mblk", "xdraw", "vboost", "lboost"].forEach(k => { if (E[k]) { const v = st(E[k]); if (v) { B.p[k] = (B.p[k] || 0) + v; fxAt(me, "能力發動", "#c9a8ff"); AU.play("buff"); } } });
   if (E.nextEn && res.ok) B.nextEn += E.nextEn;
@@ -980,14 +1092,28 @@ async function resolve(c, res) {
   updB();
   await sleep(250);
 }
+function ringFx(el) { if (!el) return; const r = document.createElement("i"); r.className = "ring"; el.appendChild(r); setTimeout(() => r.remove(), 600); }
+function shakeAt(el, cls) { if (!el) return; ["shake1", "shake", "shake2"].forEach(c => el.classList.remove(c)); void el.offsetWidth; el.classList.add(cls); }
+function buzz(ms) { try { if (S.set.vib !== false && navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+function slashFx(el, type) {
+  if (!el) return; const a = app.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const s = document.createElement("div"); s.className = "slash " + (type || "v");
+  s.style.left = (r.left - a.left + r.width / 2) + "px"; s.style.top = (r.top - a.top + r.height * .45) + "px"; s.style.setProperty("--rot", (rand(70) - 35 - 20) + "deg");
+  app.appendChild(s); setTimeout(() => s.remove(), 420);
+}
+function hitstop(ms) { const st = document.querySelector(".stage"); if (!st) return; st.classList.add("hs"); setTimeout(() => st.classList.remove("hs"), ms); }
 function hitFoe(per) {
   let d = per; if (B.p.weak) d = Math.floor(d * .75); if (B.e.vuln) d = Math.floor(d * 1.5);
-  const ab = Math.min(B.e.blk, d); B.e.blk -= ab; d -= ab;
+  const ab = Math.min(B.e.blk, d), hadBlk = B.e.blk > 0; B.e.blk -= ab; d -= ab;
   B.e.hp = Math.max(0, B.e.hp - d);
-  const foe = document.getElementById("foe");
-  if (foe) { foe.classList.remove("hit"); void foe.offsetWidth; foe.classList.add("hit"); }
-  fxAt(foe, d ? `-${d}` : "擋下", d ? "#fff4e0" : "#8fb4d6"); AU.play(d ? "hit" : "block"); if (d) sparks(foe, Math.min(18, 6 + d / 2));
-  if (d >= 15) { const st = document.querySelector(".stage"); if (st) { st.classList.remove("shake"); void st.offsetWidth; st.classList.add("shake"); } }
+  const foe = document.getElementById("foe"), crit = !!B.crit && d > 0, st = document.querySelector(".stage");
+  if (foe && d) { foe.classList.remove("hit", "hitbig"); void foe.offsetWidth; foe.classList.add(d >= 15 || crit ? "hitbig" : "hit"); }
+  slashFx(foe, B.htype || "v");
+  fxAt(foe, d ? (crit ? `爆擊 -${d}` : `-${d}`) : "擋下", d ? (crit ? "#ffd84a" : "#fff4e0") : "#8fb4d6", {size:d >= 25 ? 3 : d >= 12 ? 2 : 1, crit});
+  if (hadBlk && !B.e.blk) AU.play("shatter");
+  AU.play(d ? (crit || d >= 15 ? "crit" : "hit") : "block"); if (d) sparks(foe, Math.min(26, 6 + d / 2), crit ? "#ffe27a" : "#ffd9a0");
+  if (d) hitstop(d >= 25 ? 150 : d >= 12 ? 100 : 60);
+  if (d >= 25) { shakeAt(st, "shake2"); buzz(45); } else if (d >= 12) { shakeAt(st, "shake"); buzz(28); } else if (d >= 5) { shakeAt(st, "shake1"); buzz(12); }
   updB();
 }
 async function enemyTurn() {
@@ -998,7 +1124,7 @@ async function enemyTurn() {
   banner("敵方回合"); await sleep(650);
   const mv = B.intent, foe = document.getElementById("foe"), me = document.querySelector(".me .ava"), r = run();
   B.e.blk = 0;
-  if (foe) foe.classList.add("atk"); await sleep(180); if (foe) foe.classList.remove("atk");
+  if (foe && mv.a) { foe.classList.add("atk"); AU.play("whoosh"); } await sleep(mv.a ? 220 : 120); if (foe) foe.classList.remove("atk");
   if (mv.b) { B.e.blk += mv.b; fxAt(foe, `+${mv.b} 格擋`, "#7cc8ff"); AU.play("block"); }
   if (mv.s) { B.e.str += mv.s; fxAt(foe, `力量 +${mv.s}`, "#ff8a3c"); AU.play("buff"); }
   if (mv.h) { B.e.hp = Math.min(B.e.max, B.e.hp + mv.h); fxAt(foe, `+${mv.h}`, "#2fd18b"); }
@@ -1009,8 +1135,10 @@ async function enemyTurn() {
       if (h) await sleep(260);
       let d = intentDmg(mv.a); const ab = Math.min(B.p.blk, d); B.p.blk -= ab; d -= ab;
       r.hp = Math.max(0, r.hp - d);
-      fxAt(me, d ? `-${d}` : "擋下", d ? "#ff4b5c" : "#7cc8ff"); AU.play(d ? "hurt" : "block");
-      if (d) { const fl = document.createElement("div"); fl.className = "flash"; app.appendChild(fl); setTimeout(() => fl.remove(), 400); }
+      fxAt(me, d ? `-${d}` : "擋下", d ? "#ff4b5c" : "#7cc8ff", {size:d >= 15 ? 2 : 1}); AU.play(d ? "hurt" : "block"); if (!d) ringFx(me);
+      if (d) { const fl = document.createElement("div"); fl.className = "flash"; app.appendChild(fl); setTimeout(() => fl.remove(), 400);
+        if (me) { me.classList.remove("hurt"); void me.offsetWidth; me.classList.add("hurt"); }
+        shakeAt(document.querySelector("#battle") || app, d >= 15 ? "shake" : "shake1"); buzz(d >= 15 ? 60 : 25); }
       if (B.p.thorns) { B.e.hp = Math.max(0, B.e.hp - B.p.thorns); fxAt(foe, `-${B.p.thorns}`, "#2fd18b"); }
       updB();
       if (r.hp <= 0 || B.e.hp <= 0) break;
@@ -1026,23 +1154,26 @@ async function enemyTurn() {
 }
 async function win() {
   B.busy = true; const r = run(), foe = document.getElementById("foe");
-  if (foe) foe.classList.add("dead"); AU.play("win");
-  await sleep(900);
-  r.kills++;
+  if (foe) { foe.classList.remove("hit", "hitbig"); foe.classList.add("dead"); AU.play("kill"); hitstop(220); shakeAt(document.querySelector(".stage"), "shake2"); buzz([40, 30, 60]);
+    shards(foe, D.ENEMIES[B.key] ? AURA[D.ENEMIES[B.key].art] : null); setTimeout(() => { sparks(foe, 30, "#fff"); banner(D.ENEMIES[B.key] && D.ENEMIES[B.key].boss ? "頭目擊破！" : "擊破！"); }, 260); }
+  await sleep(500); AU.play("win");
+  await sleep(700);
+  r.kills++; S.stats.kills++; r.bestC = Math.max(r.bestC || 0, B.best);
+  achCheck({perfect:B.asked >= 5 && !B.missed, boss:B.kind === "boss" && !B.tut ? actOf() : 0});
   const sum = {asked:B.asked, right:B.right, best:B.best, missed:B.missed, ids:B.missIds.slice(0, 6)};
   if (B.tut) return endTutorial(true);
   if (B.kind === "boss") {
-    if (actOf() >= ACTN) { B = null; return runWin(sum); }
-    const coinsB = 60 + rand(20); r.coins += coinsB;
-    r.pending = {type:"reward", coins:coinsB, cards:rollCards(3 + (has("planner") ? 1 : 0), true, true), relic:rollRelic(), pot:null, sum, elite:true, actClear:actOf()};
+    if (actOf() >= ACTN || r.daily) { r.bestC = Math.max(r.bestC || 0, B.best); B = null; return r.daily ? dailyEnd(true) : runWin(sum); }
+    const coinsB = dcoin(60 + rand(20)); r.coins += coinsB;
+    r.pending = {type:"reward", coins:coinsB, cards:rollCards(3 + (has("planner") ? 1 : 0) + (dmod("more") ? 1 : 0), true, true), relic:rollRelic(), pot:null, sum, elite:true, actClear:actOf()};
     if (r.pending.relic) gainRelic(r.pending.relic);
     B = null; finishNode(); save(); return showReward(r.pending);
   }
-  const coins = (B.kind === "elite" ? 30 + rand(12) : 12 + rand(9)) + (has("pen") ? 15 : 0);
+  const coins = dcoin((B.kind === "elite" ? 30 + rand(12) : 12 + rand(9)) + (has("pen") ? 15 : 0));
   r.coins += coins;
   const pot = r.pots.length < 2 && Math.random() < (B.kind === "elite" ? .6 : .35) ? pick(Object.keys(D.POTIONS)) : null;
   if (pot) r.pots.push(pot);
-  r.pending = {type:"reward", coins, cards:rollCards(3 + (has("planner") ? 1 : 0), B.kind === "elite"), relic:B.kind === "elite" ? rollRelic() : null, pot, sum, elite:B.kind === "elite"};
+  r.pending = {type:"reward", coins, cards:rollCards(3 + (has("planner") ? 1 : 0) + (dmod("more") ? 1 : 0), B.kind === "elite"), relic:B.kind === "elite" ? rollRelic() : null, pot, sum, elite:B.kind === "elite"};
   if (r.pending.relic) gainRelic(r.pending.relic);
   B = null; finishNode(); save();
   showReward(r.pending);
@@ -1083,6 +1214,7 @@ function learnBox(r) {
 function lose() {
   AU.play("lose");
   if (B && B.tut) return endTutorial(false);
+  if (run() && run().daily) { run().bestC = Math.max(run().bestC || 0, B ? B.best : 0); B = null; return setTimeout(() => dailyEnd(false), 700); }
   const r = run(), f = floorTxt(r), acc = r.asked ? Math.round(r.right / r.asked * 100) : 0;
   S.stats.runs++; S.stats.best = Math.max(S.stats.best, gFloor()); S.run = null; save(); B = null;
   setTimeout(() => {
@@ -1098,7 +1230,7 @@ function runWin(sum) {
   const r = run(), acc = r.asked ? Math.round(r.right / r.asked * 100) : 0;
   const ti = r.target != null ? r.target : tIdx(), an = r.asc || 0; S.asc = S.asc || {};
   const unlocked = an < ASC.length - 1 && (S.asc[ti] || 0) <= an; if (unlocked) S.asc[ti] = an + 1;
-  S.stats.runs++; S.stats.wins++; S.stats.best = ACTN * FL; S.run = null; save();
+  S.stats.runs++; S.stats.wins++; S.stats.best = ACTN * FL; S.run = null; save(); achCheck({won:{t:ti, a:an}});
   const s = screen("won", `<div class="center scroll"><span class="tag">第三章・頂樓</span><p class="h1">截止日君王被打倒了！</p>
     <p style="max-width:460px;color:#d9ccb2">你爬完了整座語擊高塔（${esc(TARGETS[ti].n)}目標${an ? `・挑戰 ${an}` : ""}），答對率 ${acc}%。${unlocked ? `<br><b>解鎖挑戰 ${an + 1}：${esc(ASC[an + 1])}</b>` : ""}</p>${learnBox(r)}
     <div class="choice"><button class="btn pri" data-again>再爬一次（題目會換）</button><button class="btn" data-rec>看學習紀錄</button><button class="btn ghost" data-home>回標題畫面</button></div></div>`);
@@ -1147,7 +1279,7 @@ function showBless(p) {
   s.querySelectorAll(".relicbig").forEach(b => b.onclick = () => { AU.play("coin"); gainRelic(b.dataset.k); r.pending = null; save(); showMap(); });
 }
 function showRest() {
-  const r = run(), healV = Math.round(r.max * ((has("pillow") ? .45 : .3) - (ascN() >= 4 ? .1 : 0))), canUp = r.deck.some(c => !c.up), nm = Object.keys(S.mist).length;
+  const r = run(), healV = Math.round(r.max * ((has("pillow") ? .45 : .3) - (ascN() >= 4 ? .1 : 0)) * (dmod("fragile") ? 2 : 1)), canUp = r.deck.some(c => !c.up), nm = Object.keys(S.mist).length;
   const s = screen("rest", `${topBar()}<div class="center scroll"><span class="vignette">${ART.ICON.rest}</span><p class="h2">員工休息室</p>
    <p class="sub" style="color:#d9ccb2">咖啡機在冒煙。選一件事做：</p>
    <div class="choice">
@@ -1205,6 +1337,7 @@ function showShop() {
   render();
 }
 function showChest() {
+  AU.play("chest");
   const r = run(), k = rollRelic();
   const s = screen("chest", `${topBar()}<div class="center"><span class="vignette">${ART.ICON.chest}</span><p class="h2">失物招領箱</p>
    ${k ? `<div class="relicbig">${relicHTML(k).replace("<button", "<span").replace("</button>", "</span>")}<div><b>${esc(D.RELICS[k].n)}</b><small>${esc(D.RELICS[k].d)}</small></div></div>` : `<p>箱子裡有 60 金幣。</p>`}
@@ -1227,17 +1360,229 @@ const EVENTS = [
     r.hp = Math.max(1, r.hp - 5); return "主管皺眉，你壓力很大，失去 5 生命。"; }},
   {t:"遺失的公事包", d:"走廊上有一個沒人顧的公事包。", choices:[
     {l:"交給櫃台", s:"回復 10 生命，並得到一張隨機卡", f:r => { r.hp = Math.min(r.max, r.hp + 10); const k = rollCards(1)[0]; r.deck.push({k, up:0}); return `櫃台小姐很感謝你，回復 10 生命，還送你一張「${D.CARDS[k].n}」。`; }},
-    {l:"打開看看", s:"得到 55 金幣，但會失去 6 生命", f:r => { r.coins += 55; r.hp = Math.max(1, r.hp - 6); return "裡面有 55 金幣……但警衛追著你跑了三層樓，失去 6 生命。"; }}]}
+    {l:"打開看看", s:"得到 55 金幣，但會失去 6 生命", f:r => { r.coins += 55; r.hp = Math.max(1, r.hp - 6); return "裡面有 55 金幣……但警衛追著你跑了三層樓，失去 6 生命。"; }}]},
+  {t:"影印機卡紙", d:"影印機發出慘叫，面板上跳出一長串英文錯誤訊息。", choices:[
+    {l:"讀懂訊息、動手修", s:"答一題文法：答對可以移除一張卡，答錯失去 6 生命", f:async r => {
+      const res = await ask(pickQ("g"), {title:"影印機卡紙", okLabel:"繼續", auto:false});
+      if (!res.ok) { r.hp = Math.max(1, r.hp - 6); return "你按錯了鍵，卡紙越塞越深，手還被夾到，失去 6 生命。"; }
+      const i = await pickCard("修好了！選一張卡丟進碎紙機"); if (i < 0) return "修好了，但你決定什麼都不丟。";
+      const k = r.deck[i].k; r.deck.splice(i, 1); return `修好了！你順手把「${D.CARDS[k].n}」丟掉，牌組更精簡。`; }},
+    {l:"假裝沒看到", s:"什麼都不會發生", f:() => "你快步走開，背後的影印機還在哀號。"}]},
+  {t:"新人求救", d:"隔壁的新同事抓著一封英文信，問你其中一個字是什麼意思。", run:async r => {
+    const res = await ask(pickQ("v"), {title:"新人求救", okLabel:"好的", auto:false});
+    if (res.ok) { r.max += 4; r.hp += 4; r.coins += 20; return "你解釋得很清楚，新同事請你喝飲料。最大生命 +4，得到 20 金幣。"; }
+    return "你們一起查了字典，才發現兩個人都猜錯了。至少學到了一個字。"; }},
+  {t:"神秘的抽屜", d:"一張沒人用的辦公桌，抽屜微微開著，裡面好像有東西在發光。", choices:[
+    {l:"拉開抽屜", s:"一半機會得到藥劑，一半機會失去 5 生命", f:r => {
+      if (Math.random() < .5 && r.pots.length < 2) { const p = pick(Object.keys(D.POTIONS)); r.pots.push(p); return `抽屜裡有一瓶「${D.POTIONS[p].n}」，收下了。`; }
+      r.hp = Math.max(1, r.hp - 5); return "是一台壞掉的釘書機，啪地一聲咬住你的手指，失去 5 生命。"; }},
+    {l:"關上抽屜", s:"什麼都不會發生", f:() => "好奇心會害死貓，你決定當一隻活著的貓。"}]},
+  {t:"國外客戶來電", d:"總機轉來一通國外客戶的電話，大家都看著你。", run:async r => {
+    const res = await ask(pickQ("l", Math.random() < .5 ? "p3" : "p2"), {title:"國外客戶來電", okLabel:"掛上電話", auto:false});
+    if (res.ok) { const k = rollRelic(); if (k && Math.random() < .5) { gainRelic(k); return `客戶非常滿意，寄來一份謝禮：「${D.RELICS[k].n}」。`; } r.coins += 60; return "客戶非常滿意，主管當場發給你 60 金幣。"; }
+    r.coins = Math.max(0, r.coins - 10); return "你聽錯了客戶的要求，只好自掏腰包叫快遞補送，花了 10 金幣。"; }},
+  {t:"尾牙抽獎", d:"大廳正在辦尾牙抽獎，一張摸彩券 35 金幣。", choices:[
+    {l:"買一張", s:"花 35 金幣：可能抽到道具、稀有卡或安慰獎", ok:r => r.coins >= 35, f:r => {
+      r.coins -= 35; const x = Math.random(), k = rollRelic();
+      if (x < .4 && k) { gainRelic(k); return `頭獎！你抽到「${D.RELICS[k].n}」。`; }
+      if (x < .8) { const c = rollCards(1, true, true)[0]; r.deck.push({k:c, up:0}); return `二獎！得到稀有卡「${D.CARDS[c].n}」。`; }
+      r.coins += 10; return "安慰獎：一張 10 金幣的便利商店禮券。"; }},
+    {l:"不抽", s:"什麼都不會發生", f:() => "你把錢留著，反正手氣一向不好。"}]},
+  {t:"午休讀書會", d:"幾位同事利用午休讀英文，邀你一起參加，不過會少睡一點。", choices:[
+    {l:"參加", s:"失去 8 生命，隨機升級兩張卡", ok:r => r.deck.some(c => !c.up) && r.hp > 8, f:r => {
+      r.hp -= 8; const ups = shuffle(r.deck.filter(c => !c.up)).slice(0, 2); ups.forEach(c => c.up = 1);
+      return `你很累，但學到不少。「${ups.map(c => D.CARDS[c.k].n).join("」和「")}」升級了。`; }},
+    {l:"回去睡覺", s:"回復 6 生命", f:r => { r.hp = Math.min(r.max, r.hp + 6); return "你趴在桌上睡了二十分鐘，回復 6 生命。"; }}]},
+  {t:"自動販賣機", d:"一台老舊的自動販賣機，玻璃後面擺著幾瓶奇怪的飲料。", choices:[
+    {l:"投 20 金幣", s:"得到一瓶隨機藥劑", ok:r => r.coins >= 20 && r.pots.length < 2, f:r => { r.coins -= 20; const p = pick(Object.keys(D.POTIONS)); r.pots.push(p); AU.play("buy"); return `咚！掉出一瓶「${D.POTIONS[p].n}」。`; }},
+    {l:"用力搖它", s:"一半機會免費得到藥劑，一半機會失去 4 生命", ok:r => r.pots.length < 2, f:r => {
+      if (Math.random() < .5) { const p = pick(Object.keys(D.POTIONS)); r.pots.push(p); return `機器晃了兩下，免費掉出一瓶「${D.POTIONS[p].n}」。`; }
+      r.hp = Math.max(1, r.hp - 4); return "機器倒向你，你閃得不夠快，失去 4 生命。"; }},
+    {l:"走開", s:"什麼都不會發生", f:() => "你決定喝白開水。"}]},
+  {t:"被退件的報告", d:"主管把你上週的英文報告退回來，上面畫滿紅圈。", run:async r => {
+    const res = await ask(pickQ("r"), {title:"被退件的報告", okLabel:"重新交出", auto:false});
+    if (res.ok) { r.coins += 25; const i = await pickCard("找到問題了！選一張卡升級", c => !c.up); if (i >= 0) { r.deck[i].up = 1; return `改得很好，得到 25 金幣，「${D.CARDS[r.deck[i].k].n}」升級了。`; } return "改得很好，得到 25 金幣。"; }
+    r.hp = Math.max(1, r.hp - 4); return "你改錯了方向，又被退一次，失去 4 生命。"; }},
+  {t:"公司健身房", d:"公司新開了健身房，月費 45 金幣。", choices:[
+    {l:"辦會員", s:"花 45 金幣，最大生命 +6", ok:r => r.coins >= 45, f:r => { r.coins -= 45; r.max += 6; r.hp += 6; return "你練出了一點肌肉，最大生命 +6。"; }},
+    {l:"不辦", s:"什麼都不會發生", f:() => "你決定爬樓梯就好。"}]},
+  {t:"換座位", d:"人資說你可以換到新的座位，但抽屜裡的東西要重新整理。", choices:[
+    {l:"換", s:"選一張卡，換成另一張隨機卡", ok:r => r.deck.length > 0, f:async r => {
+      const i = await pickCard("選一張要換掉的卡"); if (i < 0) return "你最後還是決定不換了。";
+      const old = r.deck[i].k, nk = rollCards(1, D.CARDS[old].r >= 2)[0]; r.deck[i] = {k:nk, up:0}; return `你把「${D.CARDS[old].n}」整理掉，新抽屜裡多了「${D.CARDS[nk].n}」。`; }},
+    {l:"不換", s:"什麼都不會發生", f:() => "舊座位雖然吵，至少很熟悉。"}]}
 ];
+function pickCard(title, filter) {
+  return new Promise(res => {
+    let done = false; showDeck(run().deck, title, i => { done = true; res(i); }, filter);
+    const ov = app.querySelector(".ov:last-of-type"); if (!ov) return res(-1);
+    const mo = new MutationObserver(() => { if (!ov.isConnected) { mo.disconnect(); if (!done) res(-1); } }); mo.observe(app, {childList:true});
+  });
+}
 function showEvent() {
-  const r = run(), ev = pick(EVENTS);
+  const r = run(); r.evSeen = r.evSeen || []; let left = EVENTS.filter(e => !r.evSeen.includes(e.t)); if (!left.length) { r.evSeen = []; left = EVENTS; }
+  const ev = pick(left); r.evSeen.push(ev.t); save();
   const s = screen("event", `${topBar()}<div class="center"><span class="vignette">${ART.ICON.event}</span><p class="h2">${esc(ev.t)}</p>
    <p style="max-width:440px;color:#d9ccb2">${esc(ev.d)}</p><div class="choice" id="evc">
-   ${ev.choices ? ev.choices.map((c, i) => `<button class="btn" data-c="${i}">${esc(c.l)}<small>${esc(c.s)}</small></button>`).join("") : `<button class="btn pri" data-go>接受挑戰</button>`}</div></div>`);
+   ${ev.choices ? ev.choices.map((c, i) => `<button class="btn" data-c="${i}" ${c.ok && !c.ok(r) ? "disabled" : ""}>${esc(c.l)}<small>${esc(c.s)}</small></button>`).join("") : `<button class="btn pri" data-go>接受挑戰</button>`}</div></div>`);
   bindTop(s);
   const end = msg => { finishNode(); const c = s.querySelector("#evc"); c.innerHTML = `<p style="color:#fff">${esc(msg)}</p><button class="btn pri" data-back>回到地圖</button>`; c.querySelector("[data-back]").onclick = () => { AU.play("click"); showMap(); }; };
-  if (ev.choices) s.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { AU.play("click"); end(ev.choices[+b.dataset.c].f(r)); });
+  if (ev.choices) s.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => { AU.play("click"); s.querySelectorAll("[data-c]").forEach(x => x.disabled = true); end(await ev.choices[+b.dataset.c].f(r)); refreshTop(); });
   else s.querySelector("[data-go]").onclick = async () => { AU.play("click"); end(await ev.run(r)); };
+}
+
+/* ---------- 角色、成就、單字圖鑑、每日挑戰 ---------- */
+const CEMB = {
+  rookie:`<svg viewBox="0 0 40 40"><path d="M12 30 L28 10 M24 10 H28 V14 M10 26 L14 30" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
+  interp:`<svg viewBox="0 0 40 40"><path d="M9 24 V20 A11 11 0 0 1 31 20 V24" stroke="currentColor" stroke-width="3" fill="none"/><rect x="7" y="22" width="6" height="10" rx="2" fill="currentColor"/><rect x="27" y="22" width="6" height="10" rx="2" fill="currentColor"/></svg>`,
+  legal:`<svg viewBox="0 0 40 40"><path d="M20 8 V32 M12 32 H28 M9 13 H31" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M9 13 L5 22 H13 Z M31 13 L27 22 H35 Z" fill="currentColor"/></svg>`,
+  editor:`<svg viewBox="0 0 40 40"><path d="M10 30 L12 22 L26 8 L32 14 L18 28 Z" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round"/><path d="M10 30 L16 29" stroke="currentColor" stroke-width="3"/></svg>`,
+  sales:`<svg viewBox="0 0 40 40"><path d="M7 30 L15 21 L21 25 L32 11" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 11 H32 V18" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`
+};
+const CHARS = [
+  {id:"rookie", n:"新進職員", d:"什麼都會一點，起始牌組最平均。", hp:60, coins:70, deck:D.STARTER, relic:null, need:null, col:"#e0bb6c"},
+  {id:"interp", n:"口譯員", d:"擅長聽力：開場帶著抗噪耳機，牌組裡多兩張聽力卡。", hp:56, coins:70, deck:["slash", "slash", "shield", "shield", "shield", "sound", "sound", "sound", "echo", "replay"], relic:"phones", need:"boss1", col:"#4fd6b8"},
+  {id:"legal", n:"法務專員", d:"擅長文法與防守：生命比較多，開場帶著紅筆，多一張反駁。", hp:70, coins:60, deck:["slash", "slash", "shield", "shield", "shield", "shield", "rebut", "sound", "echo", "skim"], relic:"redpen", need:"gram100", col:"#7cc8ff"},
+  {id:"editor", n:"主編", d:"擅長閱讀與抽牌：開場帶著檯燈，多一張重點回顧。", hp:58, coins:80, deck:["slash", "slash", "slash", "shield", "shield", "shield", "sound", "skim", "skim", "recap"], relic:"lamp", need:"read50", col:"#c9a8ff"},
+  {id:"sales", n:"業務經理", d:"靠連擊爆發：開場帶著螢光筆和語感爆發，金幣比較多。", hp:60, coins:120, deck:["slash", "slash", "slash", "shield", "shield", "shield", "sound", "echo", "skim", "momentum"], relic:"highlighter", need:"win", col:"#ff9a3c"}
+];
+const CLOCK = {chain:"combo10", recycle:"deck25", eartrain:"listen50", layers:"fix20", flow:"streak3", preview:"codex50", purge:"boss2"};
+const cardOk = k => !CLOCK[k] || !!(S.ach || {})[CLOCK[k]];
+const charOk = c => !c.need || !!(S.ach || {})[c.need];
+const okOf = ks => ks.reduce((a, k) => a + ((S.stats.by[k] || [0])[0] || 0), 0);
+const WSET = new Set(D.WORDS.map(w => w[0].toLowerCase()));
+function codexHit(q, ok) {
+  let w = q.k === "m" ? q.w : q.k === "v" ? q.o[0] : null; if (!w) return; w = String(w).toLowerCase(); if (!WSET.has(w)) return;
+  const c = S.codex[w] = S.codex[w] || [0, 0]; c[0]++; if (ok) c[1]++;
+}
+const codexN = () => Object.values(S.codex || {}).filter(x => x[1] >= 1).length;
+const ACH = [
+  ["first", "第一步", "答對第 1 題", () => S.stats.ok >= 1],
+  ["ans100", "百題斬", "累計答 100 題", () => S.stats.ans >= 100],
+  ["ans500", "題海戰士", "累計答 500 題", () => S.stats.ans >= 500],
+  ["ans2000", "千錘百鍊", "累計答 2000 題", () => S.stats.ans >= 2000],
+  ["combo5", "小有手感", "一場戰鬥連擊達到 5", () => !!B && B.best >= 5],
+  ["combo10", "連擊大師", "一場戰鬥連擊達到 10", () => !!B && B.best >= 10],
+  ["combo20", "停不下來", "一場戰鬥連擊達到 20", () => !!B && B.best >= 20],
+  ["perfect", "零失誤", "一場戰鬥答 5 題以上而且全部答對", c => !!c.perfect],
+  ["boss1", "走出文件迷宮", "打倒第一章的頭目", c => c.boss >= 1],
+  ["boss2", "散會！", "打倒第二章的頭目", c => c.boss >= 2],
+  ["win", "登頂", "爬完整座語擊高塔", c => !!c.won],
+  ["winHi", "高分登頂", "以 900 分以上的目標通關", c => !!c.won && c.won.t >= 3],
+  ["asc1", "挑戰者", "在挑戰 1 以上通關", c => !!c.won && c.won.a >= 1],
+  ["asc5", "傳說員工", "在挑戰 5 通關", c => !!c.won && c.won.a >= 5],
+  ["kill50", "加班剋星", "累計打倒 50 個敵人", () => S.stats.kills >= 50],
+  ["listen50", "好耳朵", "聽力題累計答對 50 題", () => okOf(["p1", "p2", "p3"]) >= 50],
+  ["read50", "速讀高手", "閱讀題累計答對 50 題", () => okOf(["r"]) >= 50],
+  ["gram100", "文法控", "文法題累計答對 100 題", () => okOf(["g"]) >= 100],
+  ["fix20", "錯題清道夫", "練熟 20 題錯題", () => S.learned >= 20],
+  ["streak3", "三日不輟", "連續練習 3 天", () => streak() >= 3],
+  ["streak7", "一週習慣", "連續練習 7 天", () => streak() >= 7],
+  ["codex50", "字彙收藏家", "單字圖鑑收錄 50 個字", () => codexN() >= 50],
+  ["codexAll", "活字典", `單字圖鑑收錄全部 ${D.WORDS.length} 個字`, () => codexN() >= D.WORDS.length],
+  ["mock1", "模擬考生", "完成一次模擬考", c => !!c.mock || (S.mocks || []).some(m => m.tot)],
+  ["mock800", "八百分俱樂部", "模擬考粗估 800 分以上", c => c.mock >= 800 || (S.mocks || []).some(m => m.tot >= 800)],
+  ["daily1", "每日報到", "完成一次每日挑戰", () => S.dailyDays.length >= 1],
+  ["daily7", "打卡達人", "累計完成 7 天的每日挑戰", () => S.dailyDays.length >= 7],
+  ["rich", "小金庫", "一次冒險中同時持有 300 金幣", () => !!run() && run().coins >= 300],
+  ["deck25", "收藏癖", "牌組達到 25 張", () => !!run() && run().deck.length >= 25],
+  ["relic8", "道具控", "一次冒險中擁有 8 個道具", () => !!run() && run().relics.length >= 8]
+];
+function achGives(id) {
+  const out = []; CHARS.forEach(c => { if (c.need === id) out.push(`角色「${c.n}」`); });
+  Object.keys(CLOCK).forEach(k => { if (CLOCK[k] === id && D.CARDS[k]) out.push(`卡牌「${D.CARDS[k].n}」`); }); return out;
+}
+let achQ = [], achBusy = false;
+function achCheck(c = {}) {
+  if (!S.ach || (run() && run().tut)) return; let got = 0;
+  ACH.forEach(([id, n, d, f]) => { if (S.ach[id]) return; let ok = false; try { ok = f(c); } catch (e) {} if (ok) { S.ach[id] = Date.now(); got++; achQ.push(id); } });
+  if (got) { save(); achShow(); }
+}
+async function achShow() {
+  if (achBusy) return; achBusy = true;
+  while (achQ.length) {
+    const id = achQ.shift(), a = ACH.find(x => x[0] === id), gv = achGives(id);
+    const el = document.createElement("div"); el.className = "achpop"; el.innerHTML = `<span class="am">${ICONS.trophy}</span><span><small>成就解鎖</small><b>${esc(a[1])}</b><i>${esc(a[2])}${gv.length ? `・解鎖${esc(gv.join("、"))}` : ""}</i></span>`;
+    app.appendChild(el); AU.play("achieve"); await sleep(2600); el.classList.add("out"); await sleep(400); el.remove();
+  }
+  achBusy = false;
+}
+function pickChar(t, asc) {
+  const ok = CHARS.filter(charOk); if (ok.length < 2) return startRun(t, asc, {char:"rookie"});
+  const s = screen("chars", `<div class="center scroll"><span class="tag">選擇角色</span><p class="h2">這次由誰爬塔？</p>
+   <p class="sub" style="color:#d9ccb2">每個角色的起始牌組、生命和道具不同。完成成就可以解鎖更多角色。</p>
+   <div class="charlist">${CHARS.map(c => { const on = charOk(c), a = c.need && ACH.find(x => x[0] === c.need);
+     return `<button class="btn charc ${S.char === c.id && on ? "on" : ""}" data-ch="${c.id}" ${on ? "" : "disabled"} style="--cc:${c.col}"><span class="emb">${CEMB[c.id]}</span><b>${esc(c.n)}</b>
+      <span>${on ? `${esc(c.d)}<small>生命 ${c.hp}・金幣 ${c.coins}${c.relic ? `・${esc(D.RELICS[c.relic].n)}` : ""}</small>` : `尚未解鎖<small>完成成就「${esc(a[1])}」：${esc(a[2])}</small>`}</span></button>`; }).join("")}</div>
+   <button class="btn ghost sm" data-back>← 重新選目標</button></div>`);
+  s.querySelectorAll("[data-ch]").forEach(b => b.onclick = () => { AU.play("click"); S.char = b.dataset.ch; save(); startRun(t, asc, {char:b.dataset.ch}); });
+  s.querySelector("[data-back]").onclick = () => { AU.play("click"); showTarget(); };
+}
+/* 每日挑戰：同一天每次的地圖、開場道具選項和規則都一樣 */
+const DMODS = {gold:["金幣日", "金幣獲得 +50%"], fast:["搶答日", "答得快的加成從 +25% 變成 +50%"], tough:["強敵日", "敵人生命 +20%，金幣 +30%"], more:["好運日", "卡牌獎勵多一張可以選"],
+  listen:["聽力日", "開場多兩張「重播鍵」，聽力卡傷害 +2"], fragile:["疲勞日", "最大生命 -10，休息室回復加倍"], energy:["咖啡日", "每場戰鬥第一回合能量 +1"], relic:["獵寶日", "開場多送一個隨機道具"]};
+const dmod = k => !!(S.run && S.run.daily && S.run.daily.mods.includes(k));
+const dcoin = c => Math.round(c * (dmod("gold") ? 1.5 : 1) * (dmod("tough") ? 1.3 : 1));
+function drng(s) { let h = 1779033703 ^ s.length; for (const c of s) { h = Math.imul(h ^ c.charCodeAt(0), 3432918353); h = h << 13 | h >>> 19; }
+  return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); let t = (h ^= h >>> 16) >>> 0; t = (t + 0x6D2B79F5) | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function dailyMods(d) { const R = drng("mods" + d), ks = Object.keys(DMODS), out = []; while (out.length < 2) { const k = ks[Math.floor(R() * ks.length)]; if (!out.includes(k)) out.push(k); } return out; }
+function dailyStreak() { let n = 0; const d = new Date(); for (;;) { const k = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; if (!S.dailyDays.includes(k)) { if (n || k !== today()) break; } else n++; d.setDate(d.getDate() - 1); if (n > 400) break; } return n; }
+function startDaily() {
+  const d = today(), mods = dailyMods(d), rnd = Math.random;
+  if (S.run && !S.run.daily) S.runBak = S.run;
+  Math.random = drng("run" + d);
+  try { startRun(S.set.target == null ? 1 : S.set.target, 0, {char:"rookie", daily:{d, mods}}); } finally { Math.random = rnd; }
+}
+function dailyEnd(won) {
+  const r = run(); if (!r || !r.daily) return showTitle();
+  const d = r.daily.d, fl = won ? FL : r.floor || 0, score = fl * 100 + r.right * 10 + (r.bestC || 0) * 20 + (won ? 1000 : 0), acc = r.asked ? Math.round(r.right / r.asked * 100) : 0;
+  const prev = S.daily[d] || 0; S.daily[d] = Math.max(prev, score); if (!S.dailyDays.includes(d)) { S.dailyDays.push(d); if (S.dailyDays.length > 120) S.dailyDays.shift(); }
+  S.stats.runs++; S.run = S.runBak || null; delete S.runBak; save(); achCheck();
+  AU.play(won ? "win" : "lose");
+  const s = screen("dailyres", `<div class="center scroll"><span class="tag">每日挑戰・${esc(d)}</span><p class="h1" style="font-size:40px">${won ? "今天的挑戰完成了！" : `在 ${fl}F 倒下了`}</p>
+   <div class="dscore"><b>${score}</b><small>分${score > prev && prev ? "・刷新今天的紀錄" : ""}</small></div>
+   <p style="max-width:460px;color:#d9ccb2">樓層 ${fl} × 100、答對 ${r.right} 題 × 10、最高連擊 ${r.bestC || 0} × 20${won ? "、通關 +1000" : ""}。答對率 ${acc}%。<br>今天最高 ${S.daily[d]} 分・每日挑戰連續 ${dailyStreak()} 天</p>
+   ${learnBox(r)}
+   <div class="choice"><button class="btn pri" data-again>再挑戰一次今天的關卡</button><button class="btn ghost" data-home>回標題畫面</button></div></div>`);
+  s.querySelector("[data-again]").onclick = () => { AU.play("click"); startDaily(); };
+  s.querySelector("[data-home]").onclick = () => { AU.play("click"); showTitle(); };
+}
+function showColl(tab = "ach") {
+  const nA = Object.keys(S.ach).length, nW = codexN();
+  const tabs = [["ach", `成就 ${nA}/${ACH.length}`], ["codex", `單字圖鑑 ${nW}/${D.WORDS.length}`], ["chars", "角色與卡牌"]];
+  let body = "";
+  if (tab === "ach") body = `<div class="achgrid">${ACH.map(([id, n, d]) => { const t = S.ach[id], gv = achGives(id);
+    return `<div class="achc ${t ? "on" : ""}"><span class="am">${ICONS.trophy}</span><span><b>${esc(n)}</b><i>${esc(d)}</i>${gv.length ? `<small>${t ? "已解鎖" : "解鎖"}：${esc(gv.join("、"))}</small>` : ""}</span></div>`; }).join("")}</div>`;
+  if (tab === "codex") {
+    const lvs = [...new Set(D.WORDS.map(w => w[2]))].sort((a, b) => a - b);
+    body = `<p class="note">在戰鬥或練習中答對單字題，就會收錄到圖鑑。答對 3 次以上會標成精通（三顆星）。點已收錄的字可以聽發音和例句。</p>
+     ${lvs.map(lv => { const ws = D.WORDS.filter(w => w[2] === lv), got = ws.filter(w => (S.codex[w[0].toLowerCase()] || [0, 0])[1] >= 1).length;
+       return `<p class="h2" style="font-size:18px;margin:14px 0 6px">第 ${lv} 級${LVBAND[lv] ? `・${esc(LVBAND[lv])}` : ""}<small class="note">　${got}/${ws.length}</small></p><div class="wgrid">${ws.map(w => { const c = S.codex[w[0].toLowerCase()] || [0, 0];
+         return c[1] ? `<button class="wt on" data-w="${esc(w[0])}"><b>${esc(w[0])}</b><span>${esc(w[1])}</span><i>${"★".repeat(Math.min(3, c[1]))}${"☆".repeat(3 - Math.min(3, c[1]))}</i></button>`
+           : c[0] ? `<div class="wt seen"><b>${esc(w[0])}</b><span>見過，答對後收錄</span></div>` : `<div class="wt"><b>？？？</b><span>還沒遇到</span></div>`; }).join("")}</div>`; }).join("")}`;
+  }
+  if (tab === "chars") body = `<div class="charlist">${CHARS.map(c => { const on = charOk(c), a = c.need && ACH.find(x => x[0] === c.need);
+      return `<div class="btn charc ${on ? "" : "lock"}" style="--cc:${c.col}"><span class="emb">${CEMB[c.id]}</span><b>${esc(c.n)}</b><span>${on ? esc(c.d) : `完成成就「${esc(a[1])}」解鎖`}</span></div>`; }).join("")}</div>
+     <p class="h2" style="font-size:18px;margin:16px 0 6px">可解鎖的卡牌</p><div class="cardgrid">${Object.keys(CLOCK).filter(k => D.CARDS[k]).map((k, i) => { const on = cardOk(k), a = ACH.find(x => x[0] === CLOCK[k]);
+      return `<div class="lockwrap ${on ? "" : "lock"}">${cardHTML({k, up:0}, -1)}${on ? "" : `<span class="lk">完成「${esc(a[1])}」解鎖</span>`}</div>`; }).join("")}</div>`;
+  const s = screen("coll", `<div class="top"><button class="btn sm ghost" data-home>← 回標題</button><span class="sp"></span></div>
+   <div class="scroll"><div class="panel"><p class="h2" style="font-size:26px">成就與收藏</p>
+   <div class="tabs">${tabs.map(([k, l]) => `<button class="${k === tab ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>${body}</div></div>`);
+  s.querySelector("[data-home]").onclick = () => { AU.play("click"); showTitle(); };
+  s.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { AU.play("click"); showColl(b.dataset.tab); });
+  s.querySelectorAll("[data-w]").forEach(b => b.onclick = () => {
+    const w = D.WORDS.find(x => x[0] === b.dataset.w); if (!w) return; const c = S.codex[w[0].toLowerCase()] || [0, 0];
+    modal(`<p class="h2" style="font-size:30px;margin:0">${esc(w[0])}</p><p style="font-size:18px;margin:4px 0 10px">${esc(w[1])}</p><p class="passage" style="margin:0">${esc(w[3] || "")}</p>
+     <p class="note">答對 ${c[1]} 次・遇到 ${c[0]} 次</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm" data-say ${TTS.ok ? "" : "disabled"}>${BI.play || ""}聽發音和例句</button><button class="btn sm ghost" data-close>關閉</button></div>`, ov => {
+      ov.querySelector("[data-say]").onclick = () => TTS.speak([{text:w[0], role:"N", gap:500}, {text:w[3] || w[0], role:"W"}]).catch(() => toast("語音無法播放"));
+    });
+  });
+}
+function installHelp() {
+  modal(`<p class="h2" style="font-size:24px">裝到手機主畫面</p>
+   <p>這個遊戲已經準備好「可安裝、可離線」的檔案，但要從一般網址打開才能安裝。在 Claude 裡面打開時，瀏覽器不允許網頁註冊離線功能，所以這裡沒辦法直接安裝。</p>
+   <p class="note">放到一般網址之後：iPhone 用 Safari 打開，按分享鍵，選「加入主畫面」；Android 用 Chrome 打開，按右上角選單，選「安裝應用程式」或「加到主畫面」。裝好之後沒有網路也能玩，進度存在手機裡。</p>
+   <div style="text-align:right"><button class="btn sm" data-close>知道了</button></div>`);
 }
 
 /* ---------- 學習紀錄與錯題本 ---------- */
@@ -1338,7 +1683,7 @@ async function mockExam() {
     return Math.max(5, Math.min(495, Math.round(v / 2 / 5) * 5)); };
   const L = part("聽力"), R = part("閱讀"), tot = (L || 0) + (R || 0), full = L != null && R != null;
   const acc = Math.round(res.filter(x => x.ok).length / res.length * 100), mins = Math.max(1, Math.round((Date.now() - t0) / 60000));
-  S.mocks = (S.mocks || []).concat([{d:today(), tot:full ? tot : null, acc, n:res.length, tg:TG().n}]).slice(-10); save();
+  S.mocks = (S.mocks || []).concat([{d:today(), tot:full ? tot : null, acc, n:res.length, tg:TG().n}]).slice(-10); save(); achCheck({mock:full ? tot : 0});
   const miss = res.filter(x => !x.ok).map(x => x.q), wk = Object.entries(tags).map(([t, x]) => ({t, acc:x[0] / x[1], n:x[1]})).filter(x => x.acc < 1).sort((a, b) => a.acc - b.acc).slice(0, 3);
   modal(`<p class="h2" style="font-size:26px">模擬考成績</p>
    <p style="margin:8px 0">${res.length} 題答對 ${res.filter(x => x.ok).length} 題（${acc}%），花了約 ${mins} 分鐘。</p>
@@ -1373,7 +1718,9 @@ function showSettings() {
    <div class="setrow"><span>聽力口音<br><small class="note">混合口音像真正的多益（美、英、澳、加），要看裝置有沒有這些語音</small></span>${seg("accent", [["mix", "混合口音"], ["us", "只用美國"]])}</div>
    <div class="setrow"><span>3D 特效<br><small class="note">自動會在較舊的手機或開了「減少動態效果」時改用精簡版</small></span>${seg("fx", [["auto", "自動"], ["full", "完整"], ["lite", "精簡"]])}</div>
    <div class="setrow"><span>音效</span>${seg("sfx", [[true, "開"], [false, "關"]])}</div>
-   <div class="setrow"><span>背景音樂</span>${seg("bgm", [[true, "開"], [false, "關"]])}</div>
+   <div class="setrow"><span>背景音樂<br><small class="note">每章、頭目戰、商店和休息室各有不同的曲子</small></span>${seg("bgm", [[true, "開"], [false, "關"]])}</div>
+   <div class="setrow"><span>受擊震動<br><small class="note">支援的 Android 手機會輕微震動，iPhone 不支援</small></span>${seg("vib", [[true, "開"], [false, "關"]])}</div>
+   <div class="setrow"><span>裝到手機主畫面</span><button class="btn sm" data-inst>怎麼裝</button></div>
    <div class="setrow"><span>測試英文語音${TTS.ok ? "" : "<br><small class='note'>這個瀏覽器不支援，聽力題會改成文字</small>"}</span><button class="btn sm" data-test ${TTS.ok ? "" : "disabled"}>播放</button></div>
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">${run() ? `<button class="btn sm" data-home>回標題（進度會保留）</button><button class="btn sm" data-quit>放棄這次冒險</button>` : ""}<button class="btn sm" data-wipe>清除所有紀錄</button></div>`, (ov, close) => {
     ov.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
@@ -1381,9 +1728,10 @@ function showSettings() {
       b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
       if (k === "bgm") AU.bgm(S.set.bgm); if (k === "fx") fxCls();
     });
+    ov.querySelector("[data-inst]").onclick = () => { close(); installHelp(); };
     ov.querySelector("[data-test]").onclick = () => TTS.speak([{text:"Welcome to Lingo Spire. Your meeting starts at nine.", role:"W"}, {text:"Thanks. I'll be there.", role:"M"}]).catch(() => toast("語音無法播放，聽力題會自動改成文字"));
     const h = ov.querySelector("[data-home]"); if (h) h.onclick = () => { close(); TTS.stop(); save(); showTitle(); };
-    const q = ov.querySelector("[data-quit]"); if (q) q.onclick = () => { if (!q.dataset.sure) { q.dataset.sure = 1; q.textContent = "確定放棄？再按一次"; return; } S.stats.runs++; S.run = null; save(); close(); showTitle(); };
+    const q = ov.querySelector("[data-quit]"); if (q) q.onclick = () => { if (!q.dataset.sure) { q.dataset.sure = 1; q.textContent = "確定放棄？再按一次"; return; } S.stats.runs++; S.run = S.run && S.run.daily ? S.runBak || null : null; delete S.runBak; save(); close(); showTitle(); };
     const w = ov.querySelector("[data-wipe]"); w.onclick = () => { if (!w.dataset.sure) { w.dataset.sure = 1; w.textContent = "會刪掉錯題本和統計，再按一次"; return; } const set = S.set; S = fill({}); S.set = set; save(); close(); showTitle(); toast("紀錄已清除"); };
   });
 }
@@ -1446,6 +1794,7 @@ app.addEventListener("click", e => {
 /* ---------- 啟動 ---------- */
 let unlocked = false;
 document.addEventListener("pointerdown", () => { if (unlocked) return; unlocked = true; AU.init(); TTS.prime(); if (S.set.bgm) AU.bgm(true); }, true);
+try { if ("serviceWorker" in navigator && location.protocol === "https:" && window.top === window) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
 document.addEventListener("keydown", () => { if (unlocked) return; unlocked = true; AU.init(); if (S.set.bgm) AU.bgm(true); }, true);
 function skinStyle() {
   if (document.getElementById("skin")) return;
@@ -1459,5 +1808,5 @@ function start(d) { if (d && d.v === 1) S = fill(d); if (!document.getElementByI
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => S);
 if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
-window.__LS = {get S() { return S; }, get B() { return B; }, pickQ, ask, playCard, enemyTurn, TTS};
+window.__LS = {get S() { return S; }, get B() { return B; }, pickQ, ask, playCard, enemyTurn, TTS, showColl, startDaily, achCheck};
 })();
