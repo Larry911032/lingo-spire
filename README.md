@@ -63,8 +63,8 @@ python3 -m http.server 8000
 
 ## 美術與素材出處
 
-- **使用者用 AI 生成並提供的圖**：標題畫面的暴雨鐘塔（`title-clocktower`）、戰鬥大廳（`battle-hall`）、頭目截止日君王（`boss-deadline-king`）。原始檔在 `assets/originals/`。遊戲用的版本經過壓縮；頭目圖去背；大廳圖另外切出前景層（`battle-hall-near.webp`）做景深。
-- **為這個遊戲原創繪製**：其他敵人（含碎紙機獸、響不停電話、簡報投影魔、印章審核官）與主角頭像（`img/foe-*.webp`），以及卡框、卡面小圖、地圖圖示等向量美術。
+- **使用者用 AI 生成並提供的圖**：標題畫面的暴雨鐘塔（`title-clocktower`）、戰鬥大廳（`battle-hall`）、頭目截止日君王（`boss-deadline-king`）。原始檔在 `assets/originals/`。遊戲用的版本經過壓縮；頭目圖去背；大廳圖另外切出前景層（`battle-hall-near.webp`）做景深。；預算魔像與預算巨像的檔案魔像圖（`foe-golem`）也是使用者提供的
+- **為這個遊戲原創繪製**：其他敵人（預算魔像除外，含碎紙機獸、響不停電話、簡報投影魔、印章審核官）與主角頭像（`img/foe-*.webp`），以及卡框、卡面小圖、地圖圖示等向量美術。
 - **字型**：Cinzel、Noto Serif TC、Noto Sans TC（Google Fonts，SIL Open Font License）。
 
 沒有使用任何第三方圖庫或其他遊戲的素材。

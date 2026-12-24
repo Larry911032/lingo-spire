@@ -1821,7 +1821,7 @@ function skinStyle() {
   const st = document.createElement("style"); st.id = "skin"; st.textContent = css; document.head.appendChild(st);
 }
 const motes = n => `<div class="motes" aria-hidden="true">${Array.from({length:n}, () => `<i style="left:${rand(100)}%;--dx:${rand(80) - 40}px;animation-duration:${6 + rand(7)}s;animation-delay:${-rand(10)}s"></i>`).join("")}</div>`;
-const AURA = {shredder:"#ff3b3b", phone:"#c2262f", projector:"#ffd28a", stamp:"#c2262f", sticky:"#ff7a3d", jam:"#ff3b3b", inbox:"#c2262f", wraith:"#4fd6b8", clock:"#e0bb6c", golem:"#4fd6b8", boss:"#ff4a1f"};
+const AURA = {shredder:"#ff3b3b", phone:"#c2262f", projector:"#ffd28a", stamp:"#c2262f", sticky:"#ff7a3d", jam:"#ff3b3b", inbox:"#c2262f", wraith:"#4fd6b8", clock:"#e0bb6c", golem:"#e0873c", boss:"#ff4a1f"};
 function start(d) { if (d && d.v === 1) S = fill(d); if (!document.getElementById("mGold")) document.body.insertAdjacentHTML("afterbegin", ART.DEFS); skinStyle(); fxCls(); showTitle(); }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => S);
