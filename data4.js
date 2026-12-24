@@ -12,7 +12,7 @@ VOCAB: [
 ["The marketing team has been asked to ___ the campaign to appeal to younger consumers.",["tailor","tackle","tolerate","transmit"],"tailor A to B 為 B 量身調整 A。tackle 處理（問題）、tolerate 容忍、transmit 傳送。"],
 ["The hotel offers ___ shuttle service between the airport and the convention center.",["complimentary","complementary","competent","compulsory"],"complimentary 免費招待的；complementary 互補的，常被混淆。competent 能幹的、compulsory 強制的。"],
 ["Profits rose sharply, ___ the company's decision to expand into Asian markets.",["reflecting","resulting","relying","referring"],"reflecting 反映出……。result 要說 resulting from；rely on、refer to 都要介系詞，而且意思不合。"],
-["The contract will be ___ automatically unless either party gives written notice.",["renewed","reviewed","revealed","reversed"],"renew a contract 續約。review 審查、reveal 揭露、reverse 推翻。"],
+["The company's new headquarters will be ___ by solar panels on the roof.",["powered","pounded","poured","polished"],"be powered by 由……供電。pound 重擊、pour 倒、polish 擦亮。"],
 ["Because the shipment was delayed, the client requested a partial ___ of the fee.",["reimbursement","replacement","recruitment","registration"],"reimbursement 退還、補償款。replacement 替換品、recruitment 招募、registration 註冊。"],
 ["Mr. Haddad has a ___ understanding of international tax law.",["thorough","through","thoughtful","throughout"],"thorough 徹底的、透徹的。through 穿過、thoughtful 體貼的、throughout 遍及。"]
 ],

@@ -60,7 +60,7 @@ P2: [
 ["Is there any reason the report hasn't been sent to the client?",["The director wanted to review it first.","Yes, it's a good reason.","The client sent it on Monday."],"問為何沒寄 → 主管想先看。"],
 ["Do you mind if I bring a colleague to the interview?",["Not at all, the more the merrier.","Yes, I mind the store.","It's in room twelve."],"Do you mind if ...? 回答 Not at all 表示「不介意、可以」。"],
 ["The keynote speaker canceled at the last minute.",["Then we'll need to rearrange the schedule.","She spoke for an hour.","Yes, the key is on the desk."],"陳述突發狀況 → 提出因應。"],
-["Should I print the handouts or just email them?",["Most attendees prefer something on paper.","Yes, please.","The printer is out of ink last week."],"選擇疑問，回答「大家偏好紙本」→ 間接選擇列印。最後一個選項文法也有錯。"]
+["Should I print the handouts or just email them?",["Most attendees prefer something on paper.","Yes, please.","The printer ran out of ink last week."],"選擇疑問，回答「大家偏好紙本」→ 間接選擇列印。Yes 不能回答二選一，印表機的事答非所問。"]
 ],
 P1: [
 ["一名工人正在高處的鷹架上安裝窗框。",["A worker is installing a window frame from scaffolding.","A window is being cleaned from the ground.","Some scaffolding is being taken down.","A worker is climbing down a ladder."],"install ... from scaffolding。注意與 taken down（拆除）的對比。"],

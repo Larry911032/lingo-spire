@@ -35,7 +35,7 @@ WORDS: [
 ["defer","延後","We decided to defer the decision until May."]
 ],
 GRAMMAR: [
-["Only after the contract had been signed ___ the true cost of the project.",["did the client realize","the client realized","the client did realize","realized the client"],"Only after + 子句 放句首，主句要倒裝 → did the client realize。"],
+["So ___ was the response to the campaign that the company extended it for another month.",["overwhelming","overwhelmingly","overwhelm","overwhelmed"],"So + 形容詞 + be 動詞 + 主詞 + that 的倒裝：這裡要形容詞 overwhelming（壓倒性的）描述 response。"],
 ["___ it not for the generous donation, the museum would have to close.",["Were","Had","Should","If"],"Were it not for = If it were not for（若非……），與現在事實相反的假設倒裝。Had 要說 Had it not been for；If 不能直接接 it not for。"],
 ["The new policy requires that each department ___ a quarterly budget report.",["submit","submits","submitted","is submitting"],"require that + 原形動詞（假設語氣）。"],
 ["So complex ___ the regulations that the company hired an outside consultant.",["were","was","are being","had"],"So + 形容詞 放句首要倒裝：So complex were the regulations that...（regulations 複數，過去式）。"],

@@ -287,6 +287,54 @@ function modal(html, bind, cls = "") {
   if (bind) bind(ov, close);
   return close;
 }
+/* ---------- 意見回饋：不需要伺服器，送到 GitHub Issues 或複製文字 ---------- */
+const VER = "v13";
+const FB_REPO = "Larry911032/lingo-spire";
+const FB_FORM = ""; /* 之後若有 Google 表單網址就填在這裡，會多一個「不用帳號」的送出方式 */
+const FB_KINDS = ["好玩的地方", "建議", "題目有錯", "程式錯誤", "其他"];
+function fbInfo() {
+  const st = S.stats, acc = st.ans ? Math.round(st.ok / st.ans * 100) : 0;
+  const ua = navigator.userAgent, dev = /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "其他";
+  const web = location.protocol === "file:" ? "離線版" : /github\.io/.test(location.host) ? "網頁版" : "Claude 連結";
+  return `版本 ${VER}・${web}・${dev}・累計答題 ${st.ans}・答對率 ${acc}%・最高 ${st.best || 0}F・完成 ${st.wins || 0} 次`;
+}
+function feedback(o = {}) {
+  let star = o.star || 0, kind = o.kind || (o.q ? "題目有錯" : "建議");
+  const qline = o.q ? `題目 ${o.q.id}：${(mistLabel(o.q) || {}).q || ""}`.replace(/\s+/g, " ").slice(0, 300) : "";
+  modal(`<div style="display:flex;align-items:center"><p class="h2" style="font-size:26px;flex:1">${o.q ? "回報這題" : "給作者意見"}</p><button class="btn sm" data-close>關閉</button></div>
+   ${o.q ? `<p class="note" style="margin:4px 0 8px">${esc(qline)}</p>` : `<p style="margin:4px 0 8px">好玩、無聊、太難、看不懂，都可以說。每一則作者都會看。</p>`}
+   <div class="fbstars" role="radiogroup" aria-label="評分">${[1,2,3,4,5].map(n => `<button data-star="${n}" aria-label="${n} 顆星">★</button>`).join("")}<small class="note" data-stxt></small></div>
+   <div class="seg fbk">${FB_KINDS.map(k => `<button data-kind="${esc(k)}">${esc(k)}</button>`).join("")}</div>
+   <textarea class="fbt" rows="5" maxlength="1500" placeholder="${o.q ? "哪裡有問題？例如：答案應該是 B、解析寫錯、選項有兩個都對……" : "想說什麼都可以寫在這裡"}"></textarea>
+   <label class="fbinfo"><input type="checkbox" data-info checked> 附上遊戲資訊（版本、裝置類型、答題數，不含個人資料）</label>
+   <p class="note" style="margin:6px 0">按「用 GitHub 送出」會開新分頁，需要免費的 GitHub 帳號，內容會公開，請不要寫電話或 Email。沒有帳號的話，可以按「複製文字」再傳給作者。</p>
+   <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">${FB_FORM ? `<a class="btn sm" data-form target="_blank" rel="noopener" href="${esc(FB_FORM)}">用表單送出（不用帳號）</a>` : ""}<button class="btn sm" data-copy>複製文字</button><a class="btn sm pri" data-gh target="_blank" rel="noopener">用 GitHub 送出</a></div>`, (ov, close) => {
+    const ta = ov.querySelector(".fbt"), gh = ov.querySelector("[data-gh]"), info = ov.querySelector("[data-info]");
+    ta.value = S.fbDraft && !o.q ? S.fbDraft : "";
+    const body = () => [star ? `評分：${"★".repeat(star)}${"☆".repeat(5 - star)}（${star}/5）` : "評分：未選", `類型：${kind}`, qline, "", ta.value.trim() || "（沒有寫內容）", "", info.checked ? `—— ${fbInfo()}` : ""].filter((x, i) => x || i === 3 || i === 5).join("\n");
+    const title = () => `[${kind}]${star ? " " + star + "★" : ""} ${(o.q ? "題目 " + o.q.id + " " : "") + ta.value.trim().replace(/\s+/g, " ").slice(0, 40)}`.trim();
+    const upd = () => {
+      gh.href = `https://github.com/${FB_REPO}/issues/new?title=${encodeURIComponent(title())}&body=${encodeURIComponent(body())}`;
+      ov.querySelectorAll("[data-star]").forEach(b => b.classList.toggle("on", +b.dataset.star <= star));
+      ov.querySelector("[data-stxt]").textContent = star ? ["", "不好玩", "普通偏差", "還可以", "好玩", "超好玩"][star] : "點星星評分";
+      ov.querySelectorAll("[data-kind]").forEach(b => b.classList.toggle("on", b.dataset.kind === kind));
+      if (!o.q) { S.fbDraft = ta.value; }
+    };
+    ov.querySelectorAll("[data-star]").forEach(b => b.onclick = () => { AU.play("click"); star = +b.dataset.star; upd(); });
+    ov.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { AU.play("click"); kind = b.dataset.kind; upd(); });
+    ta.oninput = upd; info.onchange = upd;
+    const sent = () => { S.fbSent = (S.fbSent || 0) + 1; if (!o.q) S.fbDraft = ""; save(); };
+    gh.onclick = () => { upd(); sent(); setTimeout(() => { close(); toast("已開啟 GitHub，按 Submit new issue 就送出了", 3200); }, 300); };
+    const fm = ov.querySelector("[data-form]");
+    ov.querySelector("[data-copy]").onclick = async () => {
+      upd(); const t = body();
+      try { await navigator.clipboard.writeText(t); toast("已複製，可以貼到任何地方傳給作者"); sent(); }
+      catch (e) { ta.value = t; ta.select(); toast("請手動複製文字框裡的內容"); }
+    };
+    if (fm) fm.onclick = async () => { upd(); try { await navigator.clipboard.writeText(body()); toast("內容已複製，到表單貼上就好", 3200); } catch (e) {} sent(); };
+    upd(); setTimeout(() => ta.focus({preventScroll:true}), 50);
+  }, "fbp");
+}
 function screen(id, html) {
   app.querySelectorAll(".screen,.ov").forEach(e => e.remove());
   const s = document.createElement("div"); s.className = "screen"; s.id = id; s.innerHTML = html; app.appendChild(s);
@@ -545,10 +593,11 @@ function ask(q, o = {}) {
       ov.querySelector(".resbox").innerHTML = `<div class="res ${ok ? "ok" : "bad"}"><h4>${ok ? (fast ? "答對了！快答加成" : "答對了！") : "答錯了"}</h4>
         ${ok ? "" : `<p>正確答案：<b>${esc(right)}</b></p>`}<p>${esc(b.expl)}</p>${tr ? `<div class="tr">${esc(tr)}</div>` : ""}</div>`;
       const f = ov.querySelector(".qf");
-      f.innerHTML = `${canSay && TTS.ok ? `<button class="link" data-say>再聽一次${b.say ? "整句" : ""}</button>` : ""}<span class="sp"></span><button class="btn ${ok ? "pri" : ""}" data-go>${ok ? (o.okLabel || "發動卡牌") : (o.badLabel || "繼續")}</button>`;
+      f.innerHTML = `${canSay && TTS.ok ? `<button class="link" data-say>再聽一次${b.say ? "整句" : ""}</button>` : ""}<button class="link" data-rep>題目有問題？</button><span class="sp"></span><button class="btn ${ok ? "pri" : ""}" data-go>${ok ? (o.okLabel || "發動卡牌") : (o.badLabel || "繼續")}</button>`;
       const sayB = f.querySelector("[data-say]");
       if (sayB) sayB.onclick = () => { clearTimeout(autoT); if (b.say) TTS.speak([{text:b.say, role:"N"}], b.rate).catch(() => {}); else playAudio(); };
       f.querySelector("[data-go]").onclick = () => { AU.play("click"); done({ok, fast}); };
+      f.querySelector("[data-rep]").onclick = () => { clearTimeout(autoT); AU.play("click"); feedback({q}); };
       f.querySelector("[data-go]").focus({preventScroll:true});
       if (ok && o.auto !== false) { autoT = setTimeout(() => done({ok, fast}), 1900); P.addEventListener("pointerdown", () => clearTimeout(autoT), {once:true}); }
     }
@@ -580,7 +629,8 @@ function showTitle() {
    <button class="btn" data-coll>${BI.trophy}<span class="tx">成就・單字圖鑑・角色<small>${Object.keys(S.ach).length}/${ACH.length} 個成就・${codexN()}/${D.WORDS.length} 個單字</small></span></button>
    <button class="btn" data-rec>${BI.book}學習紀錄與錯題本${dueIds().length ? `（${dueIds().length} 題該複習）` : nm ? `（${nm}）` : ""}</button>
    <div class="row2"><button class="btn ghost" data-tut>${BI.flag}新手教學</button><button class="btn ghost" data-help>${BI.q}怎麼玩</button></div>
-   <p class="stat-line">${st.ans ? `連續練習 ${streak()} 天・累計答題 ${st.ans} 題・答對率 ${acc}%・已練熟 ${S.learned} 題錯題・最高 ${st.best || 0}F` : "第一次玩？按「開始冒險」會先帶你打一場練習戰，大約 3 分鐘。"}</p></div>`);
+   <p class="stat-line">${st.ans ? `連續練習 ${streak()} 天・累計答題 ${st.ans} 題・答對率 ${acc}%・已練熟 ${S.learned} 題錯題・最高 ${st.best || 0}F` : "第一次玩？按「開始冒險」會先帶你打一場練習戰，大約 3 分鐘。"}</p>
+   <button class="link fbl" data-fb>給作者意見・回報問題</button></div>`);
   s.querySelector("[data-tut]").onclick = () => { AU.play("click"); startTutorial(showTitle); };
   s.querySelector("[data-new]").onclick = () => {
     AU.play("click");
@@ -592,6 +642,7 @@ function showTitle() {
   s.querySelector("[data-help]").onclick = () => { AU.play("click"); showHelp(); };
   s.querySelector("[data-coll]").onclick = () => { AU.play("click"); showColl(); };
   const qk = s.querySelector("[data-quick]"); if (qk) qk.onclick = () => { AU.play("click"); newQuick(); };
+  s.querySelector("[data-fb]").onclick = () => { AU.play("click"); feedback(); };
   const dl = s.querySelector("[data-daily]"); if (dl) dl.onclick = () => { AU.play("click"); const m = dailyMods(today());
     modal(`<p class="h2" style="font-size:24px">每日挑戰・${esc(today())}</p><p>只有一章、十層。今天的地圖、開場道具選項和規則，每次挑戰都一樣，可以一直重打刷新最高分。${S.run ? "<br><b>你目前的冒險會先暫停保留，打完每日挑戰再繼續。</b>" : ""}</p>
      <div class="lvrows">${m.map(k => `<span><b>${esc(DMODS[k][0])}</b>：${esc(DMODS[k][1])}</span>`).join("")}</div>
@@ -1235,11 +1286,19 @@ function lose() {
   setTimeout(() => {
     const s = screen("over", `<div class="center scroll"><p class="h1" style="font-size:40px">你在${f}倒下了</p>
      <p style="max-width:440px;color:#d9ccb2">答對率 ${acc}%，打倒 ${r.kills} 個敵人。錯題本和紀錄都會保留，複習一下再出發會更強。</p>${learnBox(r)}
-     <div class="choice"><button class="btn pri" data-again>再挑戰一次</button><button class="btn" data-rec>看錯題本</button><button class="btn ghost" data-home>回標題畫面</button></div></div>`);
+     <div class="choice"><button class="btn pri" data-again>再挑戰一次</button><button class="btn" data-rec>看錯題本</button><button class="btn ghost" data-home>回標題畫面</button></div>${fbAsk()}</div>`);
+    bindFbAsk(s);
     s.querySelector("[data-again]").onclick = () => { AU.play("click"); r.short ? newQuick() : newRun(); };
     s.querySelector("[data-rec]").onclick = () => { AU.play("click"); showRecords(); };
     s.querySelector("[data-home]").onclick = () => { AU.play("click"); showTitle(); };
   }, 700);
+}
+function fbAsk() {
+  return `<div class="fbask"><span>這局玩得如何？</span>${[1,2,3,4,5].map(n => `<button data-fbs="${n}" aria-label="${n} 顆星">★</button>`).join("")}<button class="link" data-fb>寫意見</button></div>`;
+}
+function bindFbAsk(s) {
+  s.querySelectorAll("[data-fbs]").forEach(b => b.onclick = () => { AU.play("click"); feedback({star:+b.dataset.fbs}); });
+  const f = s.querySelector(".fbask [data-fb]"); if (f) f.onclick = () => { AU.play("click"); feedback(); };
 }
 function runWin(sum) {
   const r = run(), acc = r.asked ? Math.round(r.right / r.asked * 100) : 0;
@@ -1249,9 +1308,10 @@ function runWin(sum) {
   S.run = sh ? S.runBak || null : null; if (sh) delete S.runBak; save(); achCheck(sh ? {boss:1} : {won:{t:ti, a:an}});
   const s = screen("won", sh ? `<div class="center scroll"><span class="tag">快速一局</span><p class="h1">頭目被打倒了！</p>
     <p style="max-width:460px;color:#d9ccb2">你完成了一場快速一局（${esc(TARGETS[ti].n)}目標），答對 ${r.right} 題，答對率 ${acc}%。想挑戰完整的三章高塔，就按「開始冒險」。</p>${learnBox(r)}
-    <div class="choice"><button class="btn pri" data-again>再來一局快速的</button><button class="btn" data-rec>看學習紀錄</button><button class="btn ghost" data-home>回標題畫面</button></div></div>` : `<div class="center scroll"><span class="tag">第三章・頂樓</span><p class="h1">截止日君王被打倒了！</p>
+    <div class="choice"><button class="btn pri" data-again>再來一局快速的</button><button class="btn" data-rec>看學習紀錄</button><button class="btn ghost" data-home>回標題畫面</button></div>${fbAsk()}</div>` : `<div class="center scroll"><span class="tag">第三章・頂樓</span><p class="h1">截止日君王被打倒了！</p>
     <p style="max-width:460px;color:#d9ccb2">你爬完了整座語擊高塔（${esc(TARGETS[ti].n)}目標${an ? `・挑戰 ${an}` : ""}），答對率 ${acc}%。${unlocked ? `<br><b>解鎖挑戰 ${an + 1}：${esc(ASC[an + 1])}</b>` : ""}</p>${learnBox(r)}
-    <div class="choice"><button class="btn pri" data-again>再爬一次（題目會換）</button><button class="btn" data-rec>看學習紀錄</button><button class="btn ghost" data-home>回標題畫面</button></div></div>`);
+    <div class="choice"><button class="btn pri" data-again>再爬一次（題目會換）</button><button class="btn" data-rec>看學習紀錄</button><button class="btn ghost" data-home>回標題畫面</button></div>${fbAsk()}</div>`);
+  bindFbAsk(s);
   s.querySelector("[data-again]").onclick = () => { AU.play("click"); sh ? newQuick() : newRun(); };
   s.querySelector("[data-rec]").onclick = () => { AU.play("click"); showRecords(); };
   s.querySelector("[data-home]").onclick = () => { AU.play("click"); showTitle(); };
@@ -1739,6 +1799,7 @@ function showSettings() {
    <div class="setrow"><span>背景音樂<br><small class="note">每章、頭目戰、商店和休息室各有不同的曲子</small></span>${seg("bgm", [[true, "開"], [false, "關"]])}</div>
    <div class="setrow"><span>受擊震動<br><small class="note">支援的 Android 手機會輕微震動，iPhone 不支援</small></span>${seg("vib", [[true, "開"], [false, "關"]])}</div>
    <div class="setrow"><span>裝到手機主畫面</span><button class="btn sm" data-inst>怎麼裝</button></div>
+   <div class="setrow"><span>意見回饋<br><small class="note">評分、建議、回報題目錯誤</small></span><button class="btn sm" data-fbs>給作者意見</button></div>
    <div class="setrow"><span>測試英文語音${TTS.ok ? "" : "<br><small class='note'>這個瀏覽器不支援，聽力題會改成文字</small>"}</span><button class="btn sm" data-test ${TTS.ok ? "" : "disabled"}>播放</button></div>
    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">${run() ? `<button class="btn sm" data-home>回標題（進度會保留）</button><button class="btn sm" data-quit>放棄這次冒險</button>` : ""}<button class="btn sm" data-wipe>清除所有紀錄</button></div>`, (ov, close) => {
     ov.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
@@ -1747,6 +1808,7 @@ function showSettings() {
       if (k === "bgm") AU.bgm(S.set.bgm); if (k === "fx") fxCls();
     });
     ov.querySelector("[data-inst]").onclick = () => { close(); installHelp(); };
+    ov.querySelector("[data-fbs]").onclick = () => { close(); feedback(); };
     ov.querySelector("[data-test]").onclick = () => TTS.speak([{text:"Welcome to Lingo Spire. Your meeting starts at nine.", role:"W"}, {text:"Thanks. I'll be there.", role:"M"}]).catch(() => toast("語音無法播放，聽力題會自動改成文字"));
     const h = ov.querySelector("[data-home]"); if (h) h.onclick = () => { close(); TTS.stop(); save(); showTitle(); };
     const q = ov.querySelector("[data-quit]"); if (q) q.onclick = () => { if (!q.dataset.sure) { q.dataset.sure = 1; q.textContent = "確定放棄？再按一次"; return; } S.stats.runs++; S.run = S.run && (S.run.daily || S.run.short) ? S.runBak || null : null; delete S.runBak; save(); close(); showTitle(); };

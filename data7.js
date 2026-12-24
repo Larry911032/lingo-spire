@@ -4,7 +4,7 @@ window.LS_ADD(7, {
 VOCAB: [
 ["The deal looked certain, but it fell ___ at the last minute when the investors pulled out.",["through","apart from","down on","over to"],"fall through（計畫、交易）告吹。fall apart 是崩潰但不加 from；其他搭配不存在。"],
 ["Her explanation didn't quite hold ___; the dates in her story contradicted each other.",["water","ground","fire","court"],"not hold water（說法）站不住腳。hold ground 堅守立場、hold fire 暫緩行動、hold court 高談闊論，都不合語意。"],
-["I've been ___ with the idea of going freelance, but I haven't made up my mind.",["toying","teasing","tampering","tinkering"],"toy with the idea 隨便想想、考慮著。tamper with 竄改、tinker with 修修補補，不搭 idea。"],
+["I've been ___ with the idea of going freelance, but I haven't made up my mind.",["toying","teasing","tampering","tailoring"],"toy with the idea 隨便想想、考慮著（固定說法）。tease 取笑、tamper with 竄改、tailor 量身訂做。"],
 ["Let's not get ___ down in the details; we just need a rough plan for now.",["bogged","bagged","bugged","boggled"],"get bogged down in 陷入（細節）而停滯。bugged 被煩、boggled（mind-boggling）難以理解。"],
 ["The new manager has a habit of ___ the buck whenever a project goes wrong.",["passing","pushing","paying","pulling"],"pass the buck 推卸責任，固定慣用語。"],
 ["The CEO's apology came across as ___; nobody believed he was actually sorry.",["perfunctory","peremptory","precocious","prolific"],"perfunctory 敷衍了事的。peremptory 專斷的、precocious 早熟的、prolific 多產的。"],
@@ -41,14 +41,14 @@ GRAMMAR: [
 ["I wish I ___ that email before checking the numbers.",["hadn't sent","didn't send","haven't sent","wouldn't send"],"wish + 過去完成式，表示對過去的懊悔。"],
 ["Between you and ___, I don't think the merger will happen.",["me","I","myself","mine"],"介系詞 between 後接受格 → me。between you and I 是母語者常犯的過度修正錯誤。"],
 ["Scarcely ___ the room when the fire alarm went off.",["had she entered","she had entered","did she entered","she entered"],"Scarcely 放句首要倒裝：Scarcely had + 主詞 + p.p. ... when ...（一……就……）。"],
-["Not only ___ the deadline, but she also came in under budget.",["did she meet","she met","she did meet","met she"],"Not only 放句首要倒裝 → did she meet。"],
-["Had I known how long the drive was, I ___ the train.",["would have taken","would take","will have taken","had taken"],"Had I known = If I had known，與過去事實相反 → would have + p.p.。"],
+["___ as it may seem, the cheaper option ended up costing us more.",["Strange","Stranger","Strangely","However strange"],"形容詞 + as + 主詞 + may seem：雖然看起來……（讓步倒裝），母語者常用的正式句型。However strange 後面要接 it may seem，不加 as。"],
+["I'd rather you ___ mention this to the client until we've confirmed the numbers.",["didn't","don't","won't","not"],"would rather + 主詞 + 過去式：希望對方（現在或以後）怎麼做。所以用 didn't，不是 don't。"],
 ["She's the kind of person ___ you can always count on in a crisis.",["whom","which","whose","what"],"count on whom（可以依靠的人）。正式文體用 whom；口語常省略或說 who，但 which/what 都不行。"],
 ["No sooner had the plane landed ___ the passengers started unbuckling their seatbelts.",["than","when","then","that"],"No sooner ... than「一……就……」。Hardly 才搭 when。"],
 ["You ___ have told me about the change; I would have prepared differently.",["might","must","can","shall"],"might have + p.p. 表示帶責備語氣的「你本來可以……（卻沒有）」。"],
 ["Rarely ___ a first novel received such widespread critical acclaim.",["has","have","did","was"],"Rarely 放句首倒裝；a first novel 單數 + received（p.p.）→ has。"],
 ["The reason I'm late is ___ my train was canceled.",["that","because of","due to","since of"],"The reason ... is that ...。The reason is because 在口語常見，但正式寫作視為贅語；because of / due to 後面不能接子句。"],
-["If it ___ for your help, I would never have finished on time.",["hadn't been","wasn't","weren't","hasn't been"],"主句 would never have finished 是與過去相反 → If it hadn't been for（若不是有……）。weren't 用在與現在相反的情況。"],
+["If it ___ for your help, I would never have finished on time.",["hadn't been","wasn't","isn't","hasn't been"],"主句 would never have finished 是與過去事實相反 → If it hadn't been for（要不是有……）。"],
 ["I'd sooner quit ___ sign a contract like that.",["than","then","rather","to"],"would sooner A than B 寧可 A 也不要 B。"]
 ],
 P2: [

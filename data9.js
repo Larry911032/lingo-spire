@@ -2,11 +2,11 @@
    所有題目皆為原創，第一個選項是正確答案。題號加上 "b" 以免和 data8.js 重複。 */
 window.LS_ADD(2, {
 VOCAB: [
-["Please ___ your seat belt during the flight.",["fasten","follow","finish","fold"],"fasten your seat belt 繫好安全帶。follow 跟隨、finish 完成、fold 摺疊。"],
+["Please ___ the window; it's getting cold in here.",["close","count","copy","cook"],"close the window 關窗。count 數、copy 影印、cook 煮。"],
 ["The hotel ___ will carry your bags to your room.",["staff","stuff","stage","stamp"],"staff 員工（集合名詞）。stuff 東西、stage 舞台、stamp 郵票。"],
-["Our flight was ___ because of heavy snow.",["delayed","delivered","decided","designed"],"be delayed 被延誤。delivered 送達、decided 決定、designed 設計。"],
+["Please ___ your name and phone number on the sign-up sheet.",["write","wear","wait","walk"],"write your name 寫下名字。wear 穿戴、wait 等、walk 走。"],
 ["Please ___ me know if you need any help.",["let","make","have","get"],"let me know 讓我知道（固定說法）。make/have/get 不和 me know 這樣搭配。"],
-["The ___ for the job application is next Friday.",["deadline","headline","guideline","airline"],"deadline 截止日期。headline 標題、guideline 指導方針、airline 航空公司。"],
+["Our company ___ a party for new employees every April.",["holds","helps","hopes","hits"],"hold a party 舉辦派對。help 幫忙、hope 希望、hit 打。"],
 ["Could you ___ this document into Spanish?",["translate","transport","transfer","transmit"],"translate into + 語言：翻譯成……。transport 運輸、transfer 轉移、transmit 傳送。"],
 ["The repair work should take ___ two hours.",["approximately","appropriately","apparently","accidentally"],"approximately 大約，修飾數量。appropriately 適當地、apparently 顯然、accidentally 意外地。"],
 ["Customers can ___ their orders online.",["track","trick","trade","trust"],"track an order 追蹤訂單。trick 欺騙、trade 交易、trust 信任。"],
@@ -14,58 +14,58 @@ VOCAB: [
 ["The company offers free ___ to all employees in the garage.",["parking","packing","peaking","parting"],"free parking 免費停車。packing 打包、peaking 達到高峰、parting 分別。"]
 ],
 GRAMMAR: [
-["She usually ___ to work by bus.",["goes","go","going","gone"],"usually 表習慣 → 現在簡單式；主詞 she 是第三人稱單數 → goes。"],
+["Mr. Lin ___ in Taipei since he was a child.",["has lived","lives","is living","lived"],"since + 過去時間點 → 現在完成式 has lived。"],
 ["There ___ several problems with the new system.",["are","is","be","being"],"There + be 的單複數看後面的名詞：several problems 是複數 → are。"],
-["The report must be finished ___ Friday.",["by","until","since","during"],"by + 時間點：在……之前完成（期限）。until 表動作一直持續到某時，不能和 finish 這種一次完成的動作搭配。"],
-["This model is ___ than the old one.",["lighter","light","lightest","more light"],"than 前用比較級；light 是單音節形容詞 → lighter。"],
+["There are ___ chairs in the meeting room for everyone.",["enough","too","very","much"],"enough + 名詞：足夠的……。too 和 very 不能直接修飾名詞；much 接不可數名詞，chairs 是可數。"],
+["Of the three candidates, Ms. Ray is the ___ qualified.",["most","more","much","very"],"Of the three… 三者之中 → 最高級 the most qualified。"],
 ["I ___ you as soon as I get the results.",["will call","called","calling","have called"],"as soon as 引導的時間子句用現在式（get），主要子句用未來式 will call。"],
 ["Please send the files to ___.",["me","I","my","mine"],"介系詞 to 後面接受詞 → me。"],
 ["The packages ___ delivered this morning.",["were","was","are","be"],"this morning 已經過去 → 過去式；packages 是複數 → were（被動：were delivered）。"],
 ["Ms. Park enjoys ___ with customers.",["working","to work","work","worked"],"enjoy 後面接動名詞（V-ing）→ working。"],
-["The training session will begin ___ 9 A.M.",["at","on","in","for"],"幾點幾分用 at。on 接日期或星期，in 接月份年份。"],
-["Neither the manager ___ his assistant was at the meeting.",["nor","or","and","but"],"neither A nor B：A 和 B 都不。"]
+["The meeting will be held ___ the second floor.",["on","in","at","by"],"樓層用 on：on the second floor。"],
+["Mr. Davis is the person ___ I spoke to on the phone.",["who","which","whose","where"],"先行詞是人 the person，關係代名詞用 who（口語可代替 whom）。which 指物、whose 表所有、where 指地點。"]
 ],
 P2: [
 ["When does the next train leave?",["In about ten minutes.","At platform three.","Yes, I'm leaving."],"When 問時間 → In about ten minutes。At platform three 回答的是地點。"],
-["Who's in charge of the new project?",["Ms. Rivera is.","It's a big project.","Next Monday."],"Who 問人 → Ms. Rivera。"],
+["When will the new cafeteria open?",["Sometime in early May.","On the first floor.","Yes, it's very open."],"When 問時間 → 五月初。地點和 Yes 都不對。"],
 ["Which bus goes to the city museum?",["The number 12 stops right in front of it.","It opens at ten.","About twenty minutes."],"Which bus 問哪一班公車 → 12 號公車就停在門口。"],
 ["Why was the meeting canceled?",["The manager is sick today.","In conference room B.","At two o'clock."],"Why 問原因 → 經理今天生病。"],
 ["How often do you check your e-mail?",["Several times a day.","My e-mail address is on the card.","About thirty minutes ago."],"How often 問頻率 → 一天好幾次。"],
-["Can you help me move this desk?",["Sure, where do you want it?","It's a wooden desk.","Yes, I moved last year."],"請求幫忙 → 答應並追問要搬到哪裡。Yes, I moved last year 是用 move（搬家）混淆。"]
+["How do I get to the conference center from here?",["Take the subway two stops.","It's a big center.","About three hundred people."],"How do I get to 問怎麼去 → 搭地鐵兩站。"]
 ],
 P3: [
 [[["W","Hi, I'd like to return these shoes. They're too small."],["M","Do you have your receipt?"],["W","Yes, here it is. Can I exchange them for a larger size?"],["M","Of course. Let me check if we have them in stock."]],"What does the woman want to do?",["Exchange some shoes","Get a new receipt","Order a smaller size","Buy a second pair"],"Can I exchange them for a larger size? → 換鞋子。"],
 [[["M","Are you coming to the team lunch on Friday?"],["W","I'd love to, but I have a client meeting at noon."],["M","That's too bad. Maybe we can move the lunch to Thursday."],["W","Thursday works for me."]],"Why can't the woman attend on Friday?",["She has a client meeting","She will be on vacation","She has to work late","She is not feeling well"],"I have a client meeting at noon → 要和客戶開會。"],
-[[["W","Attention, shoppers. Our store will close in fifteen minutes. Please bring your items to the checkout counters at the front of the store. Thank you for shopping with us."]],"What are listeners asked to do?",["Go to the checkout counters","Leave through the back door","Sign up for a membership","Return their shopping carts"],"bring your items to the checkout counters → 到收銀台結帳。"],
+[[["N","Good morning, passengers. This is your captain speaking. We've reached our cruising altitude, and the flight to Bangkok will take about three hours. Our cabin crew will begin serving drinks and snacks shortly. Please keep your seat belt fastened while seated."]],"How long is the flight?",["About three hours","About one hour","About five hours","About thirty minutes"],"機長說 the flight to Bangkok will take about three hours。"],
 [[["W","The printer on our floor isn't working again."],["M","I'll call the technician. In the meantime, you can use the one on the third floor."],["W","Thanks. I need to print these handouts before the meeting."]],"What will the man do?",["Call a technician","Print the handouts","Fix the printer himself","Cancel the meeting"],"I'll call the technician → 打電話給技術人員。"]
 ],
 READ: [
-["Notice to All Staff\nThe elevator in Building A will be closed for maintenance from Monday to Wednesday. During this time, please use the stairs or the elevator in Building B. We are sorry for any inconvenience.","How long will the elevator be closed?",["Three days","One day","One week","Two weeks"],"from Monday to Wednesday → 週一到週三，共三天。"],
-["Notice to All Staff\nThe elevator in Building A will be closed for maintenance from Monday to Wednesday. During this time, please use the stairs or the elevator in Building B. We are sorry for any inconvenience.","What are staff asked to do?",["Use another way to move between floors","Work from home","Repair the elevator","Move their desks to Building B"],"use the stairs or the elevator in Building B → 改走樓梯或用 B 棟電梯。"],
+["Spring Clean-Up Day\nJoin your neighbors this Saturday from 9 A.M. to noon to clean up Riverside Park. Gloves and trash bags will be provided. Please wear comfortable shoes. Volunteers will receive a free lunch at the community center afterward.","What will volunteers receive?",["A free lunch","A pair of shoes","A park pass","A T-shirt"],"Volunteers will receive a free lunch：志工結束後可以吃免費午餐。"],
+["Spring Clean-Up Day\nJoin your neighbors this Saturday from 9 A.M. to noon to clean up Riverside Park. Gloves and trash bags will be provided. Please wear comfortable shoes. Volunteers will receive a free lunch at the community center afterward.","What are volunteers asked to do?",["Wear comfortable shoes","Bring their own gloves","Arrive before 8 A.M.","Pay a small fee"],"Please wear comfortable shoes。手套和垃圾袋會提供，不用自己帶。"],
 ["Hi Tom,\nThank you for sending the sales report. I noticed that the numbers for March are missing. Could you add them and send the report again by tomorrow? The director wants to see it on Thursday.\nBest,\nLinda","What does Linda ask Tom to do?",["Add missing information to a report","Meet the director on Thursday","Write a new sales plan","Check the April numbers"],"the numbers for March are missing. Could you add them → 補上缺少的三月數字。"]
 ]
 }, "b");
 
 window.LS_ADD(3, {
 VOCAB: [
-["All employees must ___ with the new safety regulations.",["comply","apply","supply","imply"],"comply with 遵守。apply 申請／應用、supply 供應、imply 暗示。"],
+["The new shopping mall is expected to ___ many visitors from nearby cities.",["attract","attach","attack","attend"],"attract visitors 吸引遊客。attach 附上、attack 攻擊、attend 出席。"],
 ["The marketing team was ___ for its creative campaign.",["praised","prayed","pressed","printed"],"be praised for 因……受到稱讚。"],
-["Due to high ___, the concert added a second show.",["demand","defense","deposit","decline"],"high demand 需求很高。defense 防禦、deposit 押金、decline 下降。"],
+["Please ___ your order number when you contact customer service.",["provide","prevent","predict","pretend"],"provide 提供。prevent 防止、predict 預測、pretend 假裝。"],
 ["The contract will ___ at the end of this year.",["expire","inspire","require","admire"],"expire 到期。inspire 激勵、require 需要、admire 欣賞。"],
 ["Please ___ the attached invoice for your records.",["retain","remain","refrain","retail"],"retain 保留（及物）。remain 是不及物、refrain 要接 from、retail 零售。"],
-["The hotel offers ___ shuttle service to the airport.",["complimentary","complementary","competitive","comprehensive"],"complimentary 免費贈送的。complementary 互補的，拼字很像，是常考陷阱。"],
-["Ms. Ito was ___ to regional manager last month.",["promoted","provided","produced","protected"],"be promoted to + 職位：升職為……。"],
+["The report contains ___ information about our competitors.",["detailed","delayed","defeated","deleted"],"detailed information 詳細的資訊。delayed 延誤的、defeated 被擊敗的、deleted 被刪除的。"],
+["Mr. Park will ___ the company at the trade fair in Berlin.",["represent","repeat","reply","replace"],"represent the company 代表公司出席。repeat 重複、reply 回覆、replace 取代。"],
 ["The factory plans to ___ production to meet holiday demand.",["increase","inquire","include","insist"],"increase production 提高產量。inquire 詢問、include 包含、insist 堅持。"],
-["Applicants should have at least three years of ___ experience.",["relevant","reliable","reluctant","repeated"],"relevant experience 相關經驗。reliable 可靠的、reluctant 不情願的、repeated 重複的。"],
+["The new parking rules will ___ only to employees, not to visitors.",["apply","supply","reply","imply"],"apply to 適用於。supply 供應、reply 回覆、imply 暗示。"],
 ["The software update will ___ several security problems.",["address","attend","assume","assign"],"address a problem 處理問題。attend 出席、assume 假設、assign 指派。"]
 ],
 GRAMMAR: [
 ["The manager asked that the report ___ submitted by noon.",["be","is","was","will be"],"ask/request/suggest that + 主詞 + 原形動詞（假設語氣）→ be submitted。"],
-["___ the bad weather, the event was a great success.",["Despite","Although","Because","However"],"後面接名詞片語 the bad weather → 介系詞 Despite。Although 要接子句。"],
-["The candidate ___ we interviewed yesterday has accepted the offer.",["whom","which","whose","what"],"先行詞是人（candidate），在子句中當 interviewed 的受詞 → whom。"],
+["The manager wants to know ___ the shipment will arrive.",["when","what","which","who"],"know + when 子句：想知道貨物何時到。the shipment will arrive 已經是完整句子，what/which/who 在子句裡沒有位置。"],
+["After ___ the contract, please return one copy to our office.",["signing","sign","signed","to sign"],"介系詞 After 後面接 V-ing。"],
 ["Ms. Lee has ___ finished the report, so you can read it now.",["already","yet","still","ever"],"肯定句的現在完成式表示「已經」→ already。yet 用在否定句和問句，ever 用在問句。"],
 ["Mr. Grant is responsible for ___ the new interns.",["training","train","trained","to train"],"介系詞 for 後面接動名詞 → training。"],
-["The more you practice, the ___ you will become.",["more confident","most confident","confident","confidence"],"the + 比較級……, the + 比較級……：越……就越……。"],
+["The shipment arrived two days ___ than expected.",["later","latest","late","more late"],"than 前面用比較級 later。"],
 ["The new policy will take effect ___ January 1.",["on","in","at","to"],"特定日期用 on。take effect on + 日期：在某日生效。"],
 ["If I ___ more time, I would take the advanced course.",["had","have","will have","would have"],"與現在事實相反的假設：If + 過去式, would + 原形 → had。"],
 ["The documents ___ by the legal team before they are sent out.",["must be reviewed","must review","must reviewing","must have review"],"文件是被審閱的 → 被動語態 must be reviewed。"],
@@ -74,9 +74,9 @@ GRAMMAR: [
 P2: [
 ["Haven't you sent the invoice yet?",["I'll do it right after lunch.","Yes, it's very expensive.","To the accounting department."],"問寄了沒 → 午餐後馬上寄（間接回答還沒）。"],
 ["Could you tell me where the nearest post office is?",["It's across from the library.","I sent it yesterday.","Yes, it opens at nine."],"問地點 → 在圖書館對面。Yes, it opens at nine 沒有回答在哪裡。"],
-["Who approved the budget increase?",["I believe the finance director did.","By about ten percent.","It was approved last week."],"Who 問人 → 財務長。By about ten percent 回答的是增加多少。"],
+["What did you think of the new training program?",["It was more useful than I expected.","I think it's on Monday.","About twenty employees."],"What did you think of 問看法 → 比預期有用。時間和人數都答非所問。"],
 ["Why don't we hold the workshop online?",["That would save on travel costs.","Because it was canceled.","In the main hall."],"Why don't we……是提議，不是問原因 → 贊成並說出好處。"],
-["The quarterly report is due tomorrow, isn't it?",["Actually, it's been pushed to Friday.","Every three months.","I reported it already."],"附加問句確認 → 其實延到週五了。Every three months 用 quarterly 混淆。"],
+["Would you like me to make a copy of this for you?",["That would be very helpful.","Yes, I copied it.","It's a nice coffee."],"Would you like me to…? 是提議幫忙 → 那會很有幫助。copied 是同字陷阱、coffee 和 copy 音近。"],
 ["Where can I find the updated price list?",["It's on the shared drive.","The prices went up.","Since last month."],"Where 問地點 → 在共用雲端硬碟。"]
 ],
 P3: [
@@ -94,8 +94,8 @@ READ: [
 
 window.LS_ADD(4, {
 VOCAB: [
-["The merger is expected to ___ significant cost savings.",["yield","wield","shield","field"],"yield 產生（成果、利潤）。wield 揮舞／行使、shield 保護、field 應付（問題）。"],
-["Please ___ from using mobile phones during the performance.",["refrain","restrain","retain","remain"],"refrain from + V-ing 克制不做。restrain 是及物動詞（restrain sb.）、retain 保留、remain 保持。"],
+["The company decided to ___ its product line to include organic snacks.",["diversify","dignify","divert","dissolve"],"diversify 使多樣化：擴大產品線。dignify 使有尊嚴、divert 轉移、dissolve 溶解／解散。"],
+["Our customer service representatives are trained to handle complaints ___ and politely.",["promptly","prominently","profoundly","proportionally"],"promptly 迅速地，和 politely 並列修飾 handle。prominently 顯眼地、profoundly 深刻地、proportionally 成比例地。"],
 ["The proposal was rejected because it lacked ___ data to support its claims.",["sufficient","efficient","deficient","proficient"],"sufficient 足夠的。efficient 有效率的、deficient 不足的（語意相反）、proficient 精通的。"],
 ["Our sales figures have been ___ strong this quarter.",["exceptionally","exclusively","extensively","exactly"],"exceptionally strong 格外強勁。exclusively 專門地、extensively 廣泛地、exactly 正好。"],
 ["The firm hired a consultant to ___ its hiring process.",["streamline","underline","sideline","skyline"],"streamline 精簡、使更有效率。underline 劃底線、sideline 排擠到一旁、skyline 天際線。"],
@@ -106,15 +106,15 @@ VOCAB: [
 ["The company has ___ its commitment to reducing carbon emissions.",["reaffirmed","reassured","refunded","reclaimed"],"reaffirm a commitment 重申承諾。reassure 是安撫人（reassure sb.）。"]
 ],
 GRAMMAR: [
-["Not only ___ the project on time, but she also stayed under budget.",["did she finish","she finished","she did finish","finished she"],"Not only 放句首要倒裝：Not only + 助動詞 + 主詞 + 原形動詞 → did she finish。"],
-["___ the proposal been submitted earlier, it would have been approved.",["Had","If","Has","Should"],"省略 if 的倒裝：Had + 主詞 + p.p. = If the proposal had been submitted（與過去事實相反）。"],
+["Ms. Grant will review the applications ___ she returns from her business trip.",["once","unless","whereas","so that"],"once 一旦……就：她出差回來就會審。unless 除非、whereas 然而、so that 以便。"],
+["The supplier promised that the parts ___ by the end of the week.",["would be delivered","will deliver","are delivered","have delivered"],"主要動詞 promised 是過去式，子句用 would；零件是「被」送來 → would be delivered。"],
 ["It is recommended that each employee ___ a password with at least ten characters.",["create","creates","created","creating"],"It is recommended that + 主詞 + 原形動詞（假設語氣）→ create。"],
-["___ in 1998, the company now has offices in twelve countries.",["Founded","Founding","To found","Having founding"],"公司是被創立的 → 過去分詞構句 Founded（= The company was founded in 1998）。"],
-["The number of applicants ___ increased sharply this year.",["has","have","are","were"],"the number of + 複數名詞，主詞是 the number（單數）→ has。a number of 才用複數。"],
-["Hardly ___ the presentation when the power went out.",["had she begun","she had begun","she began","has she begun"],"Hardly 放句首要倒裝，搭配 when：Hardly had + 主詞 + p.p. … when + 過去式（一……就……）。"],
-["The renovation, ___ was completed last month, cost more than expected.",["which","that","what","who"],"逗號後的非限定關係子句，先行詞是事物 → which（不能用 that）。"],
+["The training manual is ___ for new employees who have no technical background.",["intended","intending","intention","to intend"],"be intended for 專為……設計（被動）。"],
+["Two-thirds of the budget ___ already been spent.",["has","have","are","were"],"分數 + of + 不可數名詞 budget → 動詞用單數 has。"],
+["The new system allows managers to approve requests ___ having to log in to the office network.",["without","unless","except","instead"],"without + V-ing：不必……。unless 要接子句，except 和 instead (of) 意思不合。"],
+["Employees who travel frequently may find it ___ to book flights through the company portal.",["convenient","conveniently","convenience","conveniences"],"find it + 形容詞 + to V：覺得做……很方便。"],
 ["___ having little experience, Mr. Ford was hired as team leader.",["Despite","Although","Even","However"],"後面接動名詞片語 having little experience → 介系詞 Despite。Although 要接完整子句。"],
-["The more carefully you plan, the ___ problems you will encounter.",["fewer","less","little","few"],"problems 是可數名詞 → 比較級用 fewer。less 用在不可數名詞。"],
+["Please let us know ___ you will be attending the dinner by Friday.",["whether","unless","although","since"],"let us know whether…：告訴我們你是否會出席。"],
 ["Employees ___ wish to attend the conference should register by Friday.",["who","which","whose","whom"],"先行詞是人（employees），在子句中當主詞（wish）→ who。"]
 ],
 P2: [
@@ -122,13 +122,13 @@ P2: [
 ["I thought the shipment arrived yesterday.",["It was held up at customs.","Yes, I shipped it.","About fifty boxes."],"直述句表示疑惑 → 解釋原因：卡在海關。"],
 ["Would you mind reviewing my presentation slides?",["I can take a look after lunch.","No, I didn't see the presentation.","The slides are in the drawer."],"Would you mind……是請求 → 答應：午餐後幫你看。"],
 ["Isn't the conference being held in Singapore this year?",["No, it was moved to Bangkok.","Yes, I've been there twice.","About three hundred attendees."],"否定疑問句確認地點 → 不是，改到曼谷了。Yes, I've been there twice 答非所問。"],
-["Why hasn't the new software been installed?",["We're still waiting for the license.","On every computer in the office.","It was installed last year."],"Why 問原因 → 還在等授權。"],
+["Why are the lights off in the lobby?",["They're replacing the wiring today.","Turn left at the lobby.","It's very light."],"Why 問原因 → 今天在換電線。lobby、light 是重複字陷阱。"],
 ["Shall I book the flight now, or wait until the schedule is confirmed?",["It's better to wait.","Yes, it's a direct flight.","From gate twelve."],"選擇疑問句 → 選其中一個：最好先等等。"]
 ],
 P3: [
 [[["W","Daniel, the quarterly sales figures came in. The northern region is down nearly fifteen percent."],["M","That's surprising. Was it because of the new competitor that opened there?"],["W","Partly, but our delivery delays also hurt us. I'd like you to prepare an analysis before Monday's board meeting."]],"What does the woman ask the man to do?",["Prepare an analysis","Visit the northern region","Contact the competitor","Reschedule the board meeting"],"I'd like you to prepare an analysis → 準備一份分析。"],
 [[["M","Hi, I'm calling from Brightway Logistics. We'd like to confirm your pickup for tomorrow at ten."],["W","Actually, could we change it to the afternoon? Our packing team is short-staffed tomorrow morning."],["M","Sure, we have an opening at two o'clock. Would that work?"],["W","Perfect."]],"Why does the woman request a change?",["Her team will not have enough workers in the morning","The pickup address has changed","She will be out of the office","The truck is too small"],"short-staffed 人手不足 = not enough workers。"],
-[[["M","Thank you for calling Westfield Bank. Our offices are currently closed for the holiday. For lost or stolen cards, please press one to speak with an agent, available twenty-four hours a day. For all other inquiries, please call back during regular business hours, Monday through Friday, nine to five."]],"What can callers do by pressing one?",["Report a lost card","Open a new account","Check their balance","Leave a message"],"For lost or stolen cards, please press one → 掛失卡片。"],
+[[["N","Thank you for calling Lakeside Dental. Please note that starting next month, our clinic will be open on Saturdays from nine to one. To book a weekend appointment, please use our online booking page. If you're calling about a dental emergency, please stay on the line to speak with our staff."]],"What is changing at the clinic?",["It will open on Saturdays","It is moving to a new location","It is hiring new dentists","It will stop taking phone calls"],"starting next month… open on Saturdays：下個月起週六上午也看診。"],
 [[["W","I read the draft of the employee handbook. It's very thorough, but the section on remote work is a bit unclear."],["M","I agree. The legal team is still finalizing the policy, so I kept it general."],["W","Then let's add a note saying the section will be updated next month."]],"What does the woman suggest?",["Adding a note about a future update","Removing the remote work section","Asking the legal team to rewrite the handbook","Delaying the handbook's release"],"let's add a note saying the section will be updated next month → 加註說明之後會更新。"]
 ],
 READ: [

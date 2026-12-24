@@ -29,7 +29,7 @@ const VOCAB = [
 [2,"We received many ___ from customers about the slow delivery.",["complaints","compliments","components","competitors"],"complaint 抱怨、客訴。about the slow delivery（配送太慢）是負面內容。compliment 讚美、component 零件。"],
 [2,"Please ___ the attached file and let me know if you have any questions.",["review","retire","refund","recruit"],"review 檢閱。商業 e-mail 常見：Please review the attached file. retire 退休、refund 退款、recruit 招募。"],
 [2,"The museum is ___ located near the central train station.",["conveniently","consequently","continuously","confidently"],"conveniently located 地點便利。consequently 因此、continuously 持續地、confidently 自信地。"],
-[2,"Ticket holders will be ___ a full refund if the concert is canceled.",["offered","ordered","opened","owed"],"be offered a refund 獲得退款。order 訂購、open 打開、owe 欠。"],
+[2,"Ticket holders will be ___ a full refund if the concert is canceled.",["offered","ordered","opened","obeyed"],"be offered a refund 獲得退款。order 訂購、open 打開、obey 服從。"],
 [2,"Our quarterly ___ show a steady increase in online sales.",["figures","fingers","features","failures"],"figures 數據、數字。quarterly figures 季度數據。feature 特色、failure 失敗。"],
 [2,"Employees who wish to take vacation must get ___ from their supervisor.",["approval","arrival","appeal","approach"],"approval 核准。請假需要主管核准。arrival 抵達、appeal 吸引力／上訴、approach 方法。"],
 [2,"Please make sure to ___ the lights before leaving the office.",["turn off","take off","put off","call off"],"turn off 關掉（電器）。take off 起飛／脫下、put off 延期、call off 取消。"],
@@ -61,7 +61,7 @@ const VOCAB = [
 [3,"Our technicians are ___ trained to handle all types of repairs.",["thoroughly","thirstily","thickly","throughout"],"thoroughly 徹底地、完整地。throughout 是介系詞「遍及」，不能修飾 trained。"],
 [3,"Due to ___ demand, the concert has added a second show.",["overwhelming","overlooking","overflowing","overhearing"],"overwhelming demand 壓倒性的需求。因為需求太大加開一場。overlook 忽略、overhear 無意中聽到。"],
 [3,"The office will be closed for renovations, and staff will work ___ until March.",["remotely","remarkably","relatively","repeatedly"],"work remotely 遠端工作。remarkably 非常地、relatively 相對地、repeatedly 一再地。"],
-[3,"The company's profits rose ___ after the new product launch.",["significantly","signally","signature","significance"],"significantly 顯著地，修飾動詞 rose。signature 簽名、significance 重要性（名詞）。"]
+[3,"The company's profits rose ___ after the new product launch.",["significantly","signify","signature","significance"],"significantly 顯著地，修飾動詞 rose。signify 表示（動詞）、signature 簽名、significance 重要性（名詞）。"]
 ];
 
 /* ---------- 單字：字義（單字卡快問） ---------- */
